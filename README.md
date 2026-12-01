@@ -122,7 +122,8 @@ By default, dragging an overlay to the bottom of the screen shows a "Trash Can" 
 OverlaySdk.initialize(
     // ... other configs
     dismissConfig = OverlayDismissConfig(
-        enabled = true,                     // Set false to disable completely
+        deleteEnabled = true,               // Whether to allow dismissing overlay
+        dragEnabled = true,                 // Whether to allow dragging the overlay at all
         icon = Icons.Filled.Delete,         // Use your own icon
         iconColor = Color.White,            // Icon tint
         backgroundColor = Color(0x80000000),// Normal background (semi-transparent black)
