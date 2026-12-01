@@ -86,24 +86,19 @@ fun MyOverlayContent(id: String, payload: Any?) {
 
 ```
 
-### 2. Check Permissions & Show Overlay
+### 2. Show Overlay
 
-In your Activity or ViewModel, check for permission and trigger the overlay.
+Trigger the overlay in your ViewModel or Activity.
 
 ```kotlin
 val context = LocalContext.current
 
 Button(onClick = {
-    if (OverlaySdk.checkPermission(context)) {
-        // Permission granted, show the overlay
-        OverlaySdk.show(
-            id = "chat_head_1",
-            config = OverlayConfig(initialX = 100, initialY = 200)
-        )
-    } else {
-        // Request permission
-        OverlaySdk.requestPermission(context)
-    }
+    // Make sure you have the required "display over other apps" permission
+    OverlaySdk.show(
+        id = "chat_head_1",
+        config = OverlayConfig(initialX = 100, initialY = 200)
+    )
 }) {
     Text("Show Overlay")
 }
