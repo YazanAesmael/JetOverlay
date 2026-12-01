@@ -86,24 +86,19 @@ fun MyOverlayContent(id: String, payload: Any?) {
 
 ```
 
-### 2. Check Permissions & Show Overlay
+### 2. Show Overlay
 
-In your Activity or ViewModel, check for permission and trigger the overlay.
+Trigger the overlay in your ViewModel or Activity.
 
 ```kotlin
 val context = LocalContext.current
 
 Button(onClick = {
-    if (OverlaySdk.checkPermission(context)) {
-        // Permission granted, show the overlay
-        OverlaySdk.show(
-            id = "chat_head_1",
-            config = OverlayConfig(initialX = 100, initialY = 200)
-        )
-    } else {
-        // Request permission
-        OverlaySdk.requestPermission(context)
-    }
+    // Make sure you have the required "display over other apps" permission
+    OverlaySdk.show(
+        id = "chat_head_1",
+        config = OverlayConfig(initialX = 100, initialY = 200)
+    )
 }) {
     Text("Show Overlay")
 }
@@ -122,7 +117,8 @@ By default, dragging an overlay to the bottom of the screen shows a "Trash Can" 
 OverlaySdk.initialize(
     // ... other configs
     dismissConfig = OverlayDismissConfig(
-        enabled = true,                     // Set false to disable completely
+        deleteEnabled = true,               // Whether to allow dismissing overlay
+        dragEnabled = true,                 // Whether to allow dragging the overlay at all
         icon = Icons.Filled.Delete,         // Use your own icon
         iconColor = Color.White,            // Icon tint
         backgroundColor = Color(0x80000000),// Normal background (semi-transparent black)
@@ -190,27 +186,5 @@ Join the conversation! We want to hear from you.
 * **📰 [Medium](https://medium.com/@yazanaesmael/stop-fighting-windowmanager-build-android-floating-windows-with-jetpack-compose-c9ebfaf4afc2):** Build Android Floating Windows with Jetpack Compose.
 * **⭐ Star this repo:** It helps the project grow!
 
-
----
-
-## 📄 License
-
-Distributed under the Apache 2.0 License. See `LICENSE` for more information.
-
-```
-Copyright 2026 Yazan Aesmael
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    [http://www.apache.org/licenses/LICENSE-2.0](http://www.apache.org/licenses/LICENSE-2.0)
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-```
 
 ---
