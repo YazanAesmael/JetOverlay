@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import com.yazan.jetoverlay.api.OverlaySdk
+import com.yazan.jetoverlay.internal.DismissFeedback
+import com.yazan.jetoverlay.internal.DismissGeometry
 import com.yazan.jetoverlay.internal.DismissTargetView
 import com.yazan.jetoverlay.internal.OverlayViewWrapper
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +31,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlin.math.hypot
 
 /**
  * The core Service responsible for managing the lifecycle of floating overlay windows.
@@ -43,8 +44,11 @@ class OverlayService : Service() {
     // The single "Trash Can" view shared by all overlays
     private var dismissView: DismissTargetView? = null
 
-    // Track whether the "Trash Can" is currently currently in a "Hovered" state
+    // Track whether the "Trash Can" is currently in a "Hovered" state
     private var isDismissHovering = false
+
+    // A drop within this distance of the trash can dismisses the overlay; the swallow effect starts at the same distance.
+    private val dismissGeometry = DismissGeometry(catchRadius = DISMISS_RADIUS_PX)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -200,60 +204,35 @@ class OverlayService : Service() {
     }
 
     /**
-     * Helper class to return visual effects values based on collision distance
+     * Checks the distance to the trash can, updates its hover state, and returns the "Swallow" effects
+     * (scale and alpha) for the dragged overlay.
      */
-    private data class DismissEffects(val scale: Float, val alpha: Float)
-
-    /**
-     * Checks distance to trash can and calculates "Swallow" effects.
-     */
-    private fun checkDismissCollision(x: Int, y: Int, w: Int, h: Int): DismissEffects {
-        val target = dismissView ?: return DismissEffects(1f, 1f)
+    private fun checkDismissCollision(x: Int, y: Int, w: Int, h: Int): DismissFeedback {
+        val target = dismissView ?: return DismissFeedback.None
 
         val metrics = resources.displayMetrics
-        val screenWidth = metrics.widthPixels
-        val screenHeight = metrics.heightPixels
 
         val overlayCenterX = x + (w / 2)
         val overlayCenterY = y + (h / 2)
 
         // Target is approx at bottom center
-        val targetCenterX = screenWidth / 2
-        val targetCenterY = screenHeight - 150
+        val targetCenterX = metrics.widthPixels / 2
+        val targetCenterY = metrics.heightPixels - DISMISS_TARGET_OFFSET_FROM_BOTTOM_PX
 
-        val distance = hypot(
-            (overlayCenterX - targetCenterX).toDouble(),
-            (overlayCenterY - targetCenterY).toDouble()
+        val feedback = dismissGeometry.evaluate(
+            overlayCenterX = overlayCenterX.toFloat(),
+            overlayCenterY = overlayCenterY.toFloat(),
+            targetCenterX = targetCenterX.toFloat(),
+            targetCenterY = targetCenterY.toFloat()
         )
 
-        // Threshold in pixels where the effect starts
-        val threshold = 350.0
-
-        if (distance < threshold) {
-            // Calculate how deep into the zone we are (0.0 = edge, 1.0 = center)
-            val progress = ((threshold - distance) / threshold).coerceIn(0.0, 1.0).toFloat()
-
-            // Trigger the Trash Can animation
-            if (!isDismissHovering) {
-                isDismissHovering = true
-                target.setHovering(true)
-            }
-
-            // Calculate "Swallow" effects
-            // Scale: 1.0 -> 0.4
-            val scale = 1f - (progress * 0.6f)
-            // Alpha: 1.0 -> 0.3
-            val alpha = 1f - (progress * 0.7f)
-
-            return DismissEffects(scale, alpha)
-        } else {
-            // Reset if out of range
-            if (isDismissHovering) {
-                isDismissHovering = false
-                target.setHovering(false)
-            }
-            return DismissEffects(1f, 1f)
+        // Trigger or reset the Trash Can animation
+        if (feedback.isOver != isDismissHovering) {
+            isDismissHovering = feedback.isOver
+            target.setHovering(feedback.isOver)
         }
+
+        return feedback
     }
 
     private fun removeOverlay(id: String) {
@@ -316,5 +295,13 @@ class OverlayService : Service() {
         } catch (e: Exception) {
             e.printStackTrace()
         }
+    }
+
+    private companion object {
+        /** Distance in pixels from the trash can centre at which the swallow effect starts and a drop dismisses. */
+        const val DISMISS_RADIUS_PX = 350f
+
+        /** Assumed distance in pixels from the bottom of the display to the trash can centre. */
+        const val DISMISS_TARGET_OFFSET_FROM_BOTTOM_PX = 150
     }
 }
