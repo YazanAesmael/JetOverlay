@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -207,26 +208,47 @@ class OverlayRegistryTest {
 
     @Test
     fun diffListsRemovalsInLiveOrderAndAdditionsInRequestedOrder() {
-        val live = linkedSetOf("a", "b", "c")
+        val live = linkedMapOf("a" to "A", "b" to "B", "c" to "C")
         val requested = linkedMapOf("e" to "E", "b" to "B", "d" to "D")
 
         val diff = OverlayRegistry.diff(live, requested)
 
         assertEquals(listOf("a", "c"), diff.removed)
         assertEquals(listOf("e" to "E", "d" to "D"), diff.added.toList())
+        assertTrue(diff.updated.isEmpty())
     }
 
     @Test
     fun diffIsEmptyWhenLiveWindowsMatchTheRequest() {
-        val diff = OverlayRegistry.diff(setOf("a", "b"), mapOf("b" to "B", "a" to "A"))
+        val diff = OverlayRegistry.diff(mapOf("a" to "A", "b" to "B"), mapOf("b" to "B", "a" to "A"))
+
+        assertTrue(diff.isEmpty)
+    }
+
+    @Test
+    fun diffReportsLiveOverlaysWhoseEntryChanged() {
+        val live = linkedMapOf("a" to "A1", "b" to "B1", "c" to "C1")
+        val requested = linkedMapOf("a" to "A1", "b" to "B2", "c" to "C2")
+
+        val diff = OverlayRegistry.diff(live, requested)
+
+        assertEquals(listOf("b" to "B2", "c" to "C2"), diff.updated.toList())
+        assertTrue(diff.removed.isEmpty())
+        assertTrue(diff.added.isEmpty())
+        assertFalse(diff.isEmpty)
+    }
+
+    @Test
+    fun diffComparesEntriesByEquality() {
+        val diff = OverlayRegistry.diff(mapOf("a" to listOf(1, 2)), mapOf("a" to listOf(1, 2)))
 
         assertTrue(diff.isEmpty)
     }
 
     @Test
     fun diffFromNothingAddsEverythingAndToNothingRemovesEverything() {
-        assertEquals(listOf("a", "b"), OverlayRegistry.diff(emptySet(), linkedMapOf("a" to 1, "b" to 2)).added.keys.toList())
-        assertEquals(listOf("a", "b"), OverlayRegistry.diff(linkedSetOf("a", "b"), emptyMap<String, Int>()).removed)
+        assertEquals(listOf("a", "b"), OverlayRegistry.diff(emptyMap(), linkedMapOf("a" to 1, "b" to 2)).added.keys.toList())
+        assertEquals(listOf("a", "b"), OverlayRegistry.diff(linkedMapOf("a" to 1, "b" to 2), emptyMap()).removed)
     }
 
     @Test
@@ -259,7 +281,7 @@ class OverlayRegistryTest {
     fun rapidChangesSeenThroughAConflatedFlowEndWithTheRequestedWindows() = runTest {
         val intRegistry = OverlayRegistry<Int>()
         val requested = MutableStateFlow<Map<String, Int>>(emptyMap())
-        val liveWindows = LinkedHashSet<String>()
+        val liveWindows = LinkedHashMap<String, Int>()
         var addCount = 0
         var removeCount = 0
         var collected = 0
@@ -267,9 +289,10 @@ class OverlayRegistryTest {
         val collector = launch {
             requested.collect { overlays ->
                 collected++
-                val diff = OverlayRegistry.diff(liveWindows.toSet(), overlays)
-                diff.removed.forEach { assertTrue(liveWindows.remove(it)); removeCount++ }
-                diff.added.keys.forEach { assertTrue(liveWindows.add(it)); addCount++ }
+                val diff = OverlayRegistry.diff(liveWindows.toMap(), overlays)
+                diff.removed.forEach { assertTrue(liveWindows.remove(it) != null); removeCount++ }
+                diff.updated.forEach { (id, entry) -> assertTrue(liveWindows.put(id, entry) != null) }
+                diff.added.forEach { (id, entry) -> assertTrue(liveWindows.put(id, entry) == null); addCount++ }
             }
         }
         runCurrent()
@@ -286,7 +309,7 @@ class OverlayRegistryTest {
         }
         runCurrent()
 
-        assertEquals(requested.value.keys, liveWindows)
+        assertEquals(requested.value, liveWindows)
         assertTrue("the flow must have dropped values, collected=$collected", collected < 2_000)
         assertTrue("windows must have been added and removed", addCount > 0 && removeCount > 0)
         collector.cancel()
@@ -294,7 +317,7 @@ class OverlayRegistryTest {
 
     @Test
     fun showThenHideBeforeTheCollectorRunsLeavesNoWindowWork() {
-        val live = emptySet<String>()
+        val live = emptyMap<String, String>()
         val afterShow = registry.show(empty, "a", "A1").state
         val afterHide = registry.hide(afterShow, "a").state
 

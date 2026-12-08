@@ -13,8 +13,10 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,9 +26,11 @@ import com.yazan.jetoverlay.api.OverlaySdk
 import com.yazan.jetoverlay.internal.DismissFeedback
 import com.yazan.jetoverlay.internal.DismissGeometry
 import com.yazan.jetoverlay.internal.DismissTargetView
+import com.yazan.jetoverlay.internal.DragTracker
 import com.yazan.jetoverlay.internal.OverlayFailure
 import com.yazan.jetoverlay.internal.OverlayRegistry
 import com.yazan.jetoverlay.internal.OverlayViewWrapper
+import com.yazan.jetoverlay.internal.WindowSizing
 import com.yazan.jetoverlay.internal.checkMainThread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,16 +42,16 @@ import kotlinx.coroutines.flow.onEach
 /**
  * The foreground service that owns the overlay windows.
  *
- * [OverlaySdk.show] starts it. It adds and removes windows to match [OverlaySdk.activeOverlays] and stops itself,
- * removing its notification, as soon as no overlay is left. Overlays cannot outlive the app's process, so the
- * service is not restarted after the process dies.
+ * [OverlaySdk.show] starts it. It adds, updates and removes windows to match [OverlaySdk.activeOverlays] and stops
+ * itself, removing its notification, as soon as no overlay is left. Overlays cannot outlive the app's process, so
+ * the service is not restarted after the process dies.
  */
 class OverlayService : Service() {
 
     private val windowManager by lazy { getSystemService(WINDOW_SERVICE) as WindowManager }
     private val serviceScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val activeViews = mutableMapOf<String, OverlayViewWrapper>()
+    private val windows = LinkedHashMap<String, OverlayWindow>()
 
     /** The newest start request. A stop is only accepted for it, so a start that is still queued is never lost. */
     private var lastStartId = 0
@@ -61,6 +65,9 @@ class OverlayService : Service() {
 
     // Track whether the "Trash Can" is currently in a "Hovered" state
     private var isDismissHovering = false
+
+    /** The overlay being dragged, if any. */
+    private var draggingId: String? = null
 
     // A drop within this distance of the trash can dismisses the overlay; the swallow effect starts at the same distance.
     private val dismissGeometry = DismissGeometry(catchRadius = DISMISS_RADIUS_PX)
@@ -91,7 +98,8 @@ class OverlayService : Service() {
     }
 
     private fun setupDismissView() {
-        if (!OverlaySdk.dismissConfig.deleteEnabled) return
+        // The target is only ever shown while dragging.
+        if (!OverlaySdk.dismissConfig.deleteEnabled || !OverlaySdk.dismissConfig.dragEnabled) return
 
         dismissView = DismissTargetView(this).apply {
             visibility = View.GONE
@@ -126,8 +134,9 @@ class OverlayService : Service() {
     private fun synchronizeViews(requestedOverlays: Map<String, OverlaySdk.ActiveOverlay>) {
         checkMainThread()
         if (stopped) return
-        val diff = OverlayRegistry.diff(activeViews.keys.toSet(), requestedOverlays)
+        val diff = OverlayRegistry.diff(windows.mapValues { it.value.entry }, requestedOverlays)
         diff.removed.forEach { removeOverlay(it) }
+        diff.updated.forEach { (id, overlayData) -> updateOverlay(id, overlayData) }
         diff.added.forEach { (id, overlayData) -> addOverlay(id, overlayData) }
 
         // Decide about stopping only once the whole change is applied and the current main-thread work is done,
@@ -136,17 +145,18 @@ class OverlayService : Service() {
     }
 
     private fun addOverlay(id: String, data: OverlaySdk.ActiveOverlay) {
-        if (activeViews.containsKey(id)) return
+        if (windows.containsKey(id)) return
         if (!OverlaySdk.platform.canDrawOverlays(this)) {
             OverlaySdk.reportFailure(id, data, OverlayFailure.PERMISSION_MISSING)
             return
         }
 
         val viewWrapper = OverlayViewWrapper(this)
+        val density = resources.displayMetrics.density
 
         val params = WindowManager.LayoutParams(
-            data.config.width.takeIf { it.value > 0 }?.value?.toInt() ?: WindowManager.LayoutParams.WRAP_CONTENT,
-            data.config.height.takeIf { it.value > 0 }?.value?.toInt() ?: WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowSizing.dimension(data.config.width, density),
+            WindowSizing.dimension(data.config.height, density),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -157,17 +167,27 @@ class OverlayService : Service() {
             y = data.config.initialY
         }
 
+        val window = OverlayWindow(viewWrapper, params, data)
+        val contentFactory = OverlaySdk.getContentFactory()
+        val dragEnabled = OverlaySdk.dismissConfig.dragEnabled
+
         viewWrapper.setContent {
             // State for the "Swallowing" animation
             var scale by remember { mutableFloatStateOf(1f) }
             var alpha by remember { mutableFloatStateOf(1f) }
 
-            val dragModifier = Modifier.pointerInput(Unit) {
+            // Without dragging, the content gets every touch untouched.
+            val dragModifier = if (!dragEnabled) Modifier else Modifier.pointerInput(Unit) {
+                var drag: DragTracker? = null
                 detectDragGestures(
                     onDragStart = {
+                        drag = DragTracker(params.x, params.y, viewWrapper.downRawX, viewWrapper.downRawY)
+                        draggingId = id
                         dismissView?.visibility = View.VISIBLE
                     },
                     onDragEnd = {
+                        drag = null
+                        draggingId = null
                         dismissView?.visibility = View.GONE
 
                         if (isDismissHovering) {
@@ -182,20 +202,23 @@ class OverlayService : Service() {
                         dismissView?.setHovering(false)
                     },
                     onDragCancel = {
+                        drag = null
+                        draggingId = null
                         dismissView?.visibility = View.GONE
                         scale = 1f
                         alpha = 1f
                         isDismissHovering = false
                         dismissView?.setHovering(false)
                     }
-                ) { change, dragAmount ->
+                ) { change, _ ->
                     change.consume()
-                    if (!OverlaySdk.dismissConfig.dragEnabled) return@detectDragGestures
-                    params.x += dragAmount.x.toInt()
-                    params.y += dragAmount.y.toInt()
-
-                    if (viewWrapper.isAttachedToWindow) {
-                        windowManager.updateViewLayout(viewWrapper, params)
+                    val position = drag?.positionFor(viewWrapper.lastRawX, viewWrapper.lastRawY) ?: return@detectDragGestures
+                    if (position.x != params.x || position.y != params.y) {
+                        params.x = position.x
+                        params.y = position.y
+                        if (viewWrapper.isAttachedToWindow) {
+                            windowManager.updateViewLayout(viewWrapper, params)
+                        }
                     }
 
                     // Check collision and update the "Swallow" effects
@@ -205,10 +228,7 @@ class OverlayService : Service() {
                 }
             }
 
-            // Wrap content with graphicsLayer to handle the visual swallowing
-            val contentFactory = OverlaySdk.getContentFactory()
-
-            androidx.compose.foundation.layout.Box(
+            Box(
                 modifier = dragModifier
                     .graphicsLayer {
                         scaleX = scale
@@ -219,7 +239,8 @@ class OverlayService : Service() {
                 contentFactory.Content(
                     modifier = Modifier, // Drag is handled by the parent Box
                     id = id,
-                    payload = data.payload
+                    // Read from state, so showing the id again or update() recomposes with the new payload.
+                    payload = window.entry.payload
                 )
             }
         }
@@ -227,10 +248,30 @@ class OverlayService : Service() {
         try {
             windowManager.addView(viewWrapper, params)
             viewWrapper.resume()
-            activeViews[id] = viewWrapper
+            windows[id] = window
         } catch (e: Exception) {
             viewWrapper.destroy()
             OverlaySdk.reportFailure(id, data, OverlayFailure.forWindowAdd(e), e)
+        }
+    }
+
+    /**
+     * Shows the new state of an overlay that is already on screen: the content recomposes with the new payload and
+     * the window takes a new size. The window keeps its position; initialX and initialY only place a new window.
+     */
+    private fun updateOverlay(id: String, data: OverlaySdk.ActiveOverlay) {
+        val window = windows[id] ?: return
+        val previous = window.entry.config
+        window.entry = data
+        if (previous.width == data.config.width && previous.height == data.config.height) return
+
+        val density = resources.displayMetrics.density
+        window.params.width = WindowSizing.dimension(data.config.width, density)
+        window.params.height = WindowSizing.dimension(data.config.height, density)
+        try {
+            windowManager.updateViewLayout(window.view, window.params)
+        } catch (e: Exception) {
+            OverlaySdk.logger.warn("Could not resize the window for overlay '$id'", e)
         }
     }
 
@@ -268,10 +309,17 @@ class OverlayService : Service() {
 
     private fun removeOverlay(id: String) {
         checkMainThread()
-        val view = activeViews.remove(id) ?: return
+        val window = windows.remove(id) ?: return
+        if (draggingId == id) {
+            // Hidden while being dragged: the drag will never end, so put the dismiss target away now.
+            draggingId = null
+            isDismissHovering = false
+            dismissView?.setHovering(false)
+            dismissView?.visibility = View.GONE
+        }
         // Detach synchronously so the composition is disposed before the lifecycle and ViewModels are torn down.
-        removeWindow(view, "overlay '$id'")
-        view.destroy()
+        removeWindow(window.view, "overlay '$id'")
+        window.view.destroy()
     }
 
     private fun removeWindow(view: OverlayViewWrapper, what: String) {
@@ -283,7 +331,7 @@ class OverlayService : Service() {
     }
 
     private fun removeAllWindows() {
-        activeViews.keys.toList().forEach { removeOverlay(it) }
+        windows.keys.toList().forEach { removeOverlay(it) }
         dismissView?.let {
             removeWindow(it, "the dismiss target")
             it.destroy()
@@ -291,7 +339,7 @@ class OverlayService : Service() {
         dismissView = null
     }
 
-    private fun isIdle(): Boolean = activeViews.isEmpty() && OverlaySdk.activeOverlays.value.isEmpty()
+    private fun isIdle(): Boolean = windows.isEmpty() && OverlaySdk.activeOverlays.value.isEmpty()
 
     private fun scheduleStopCheck() {
         if (stopCheckPosted || stopped) return
@@ -383,6 +431,15 @@ class OverlayService : Service() {
             .setContentText(config.message)
             .setSmallIcon(smallIcon)
             .build()
+    }
+
+    /** One overlay window. [entry] is Compose state: the content reads its payload and recomposes when it changes. */
+    private class OverlayWindow(
+        val view: OverlayViewWrapper,
+        val params: WindowManager.LayoutParams,
+        entry: OverlaySdk.ActiveOverlay,
+    ) {
+        var entry: OverlaySdk.ActiveOverlay by mutableStateOf(entry)
     }
 
     private companion object {

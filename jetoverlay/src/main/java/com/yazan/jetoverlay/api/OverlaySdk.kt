@@ -10,6 +10,7 @@ import com.yazan.jetoverlay.internal.OverlayFailure
 import com.yazan.jetoverlay.internal.OverlayLogger
 import com.yazan.jetoverlay.internal.OverlayPlatform
 import com.yazan.jetoverlay.internal.OverlayRegistry
+import com.yazan.jetoverlay.internal.RegistryChange
 import com.yazan.jetoverlay.service.OverlayService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,8 +25,10 @@ import kotlinx.coroutines.flow.update
  *
  * **Usage:**
  * 1. Call [initialize] in your `Application.onCreate()`.
- * 2. Use [show] to display an overlay.
- * 3. Use [hide] to remove it.
+ * 2. Use [show] to display an overlay, and [update] to give it a new payload.
+ * 3. Use [hide] to remove it. When the last overlay is hidden, the service and its notification go away.
+ *
+ * Call these methods from the main thread.
  */
 object OverlaySdk {
 
@@ -54,7 +57,8 @@ object OverlaySdk {
      *
      * The keys are the unique overlay IDs, and the values are the [ActiveOverlay] state objects.
      * You can collect this flow to observe which overlays are currently on screen or to build
-     * a control panel UI.
+     * a control panel UI. An overlay that cannot be shown (for example because the overlay permission is
+     * missing) is removed from this map again, and the reason is logged under the tag `JetOverlay`.
      */
     val activeOverlays: StateFlow<Map<String, ActiveOverlay>> = _activeOverlays.asStateFlow()
 
@@ -72,15 +76,14 @@ object OverlaySdk {
     /**
      * Initializes the JetOverlay SDK.
      *
-     * This method **must** be called before invoking [show], [hide], or any other SDK methods.
-     * It configures the global notification settings and the content factory used to render overlays.
+     * Call this once, for example in `Application.onCreate()`, before calling [show]. It sets the notification
+     * shown while overlays are on screen, the dismiss behaviour, and the content factory that renders overlays.
+     * Calling it again replaces these settings; windows that are already on screen keep the factory and drag
+     * setting they were created with.
      *
      * @param notificationConfig Configuration for the required foreground service notification.
-     * @param dismissConfig Configuration for the dismiss overlay icon.
-     * @param factory A functional interface that defines how to render your overlays. It receives a
-     * `Modifier` (for dragging), the `id`, and optional `payload`.
-     *
-     * @throws IllegalStateException if called more than once (though currently safe, it is best practice to call once).
+     * @param dismissConfig Dragging and the drag-to-dismiss target.
+     * @param factory Renders your overlays. It receives a `Modifier`, the overlay `id` and its current `payload`.
      */
     fun initialize(
         notificationConfig: OverlayNotificationConfig = OverlayNotificationConfig(),
@@ -109,12 +112,16 @@ object OverlaySdk {
      * Displays a new overlay or updates an existing one.
      *
      * - If the SDK service is not running, this will start the Foreground Service automatically.
-     * - If an overlay with the same `config.id` already exists, it will be updated with the new `payload`
-     * (triggering a recomposition of your content).
+     * - If an overlay with the same `config.id` is already showing, it keeps its window and position, its content
+     * recomposes with the new `payload`, and a changed `width` or `height` resizes the window.
+     * - If the app may not draw over other apps, or Android refuses to start the service (for example when
+     * called from the background on Android 12+), nothing is shown and the reason is logged; the overlay does not
+     * appear in [activeOverlays].
      *
      * @param context Context required to start the Service (e.g., Activity or Application context).
      * @param config Configuration object defining the ID and initial position/size of the overlay.
      * @param payload Optional data to pass to your [OverlayContentFactory]. Defaults to null.
+     * @throws IllegalStateException if [initialize] has not been called.
      */
     fun show(context: Context, config: OverlayConfig, payload: Any? = null) {
         checkNotNull(contentFactory) { NOT_INITIALIZED_MESSAGE }
@@ -133,10 +140,27 @@ object OverlaySdk {
     }
 
     /**
+     * Gives an overlay that is already showing a new payload; its content recomposes with it.
+     *
+     * @param id The unique identifier of the overlay to update.
+     * @param payload The new payload for your [OverlayContentFactory].
+     * @return `true` if the overlay was active and is updated, `false` if no overlay with this id is active.
+     */
+    fun update(id: String, payload: Any?): Boolean {
+        var found = false
+        _activeOverlays.update { current ->
+            val transition = registry.update(current, id) { it.copy(payload = payload) }
+            found = transition.change != RegistryChange.NotFound
+            transition.state
+        }
+        return found
+    }
+
+    /**
      * Removes the overlay with the specified ID from the screen.
      *
-     * If this is the last active overlay, the Foreground Service will continue running until stopped explicitly
-     * or by the system, but the window will be removed.
+     * When the last overlay is hidden, the foreground service stops and its notification is removed.
+     * Hiding an id that is not active does nothing.
      *
      * @param id The unique identifier of the overlay to remove.
      */
@@ -147,12 +171,14 @@ object OverlaySdk {
     }
 
     /**
-     * Checks if an overlay with the given ID is currently active (visible).
+     * Checks if an overlay with the given ID is currently active.
+     *
+     * An overlay is active from the [show] call until it is hidden, dismissed or fails to appear. Its window is
+     * added shortly after [show] returns.
      *
      * @param id The unique identifier to check.
-     * @return `true` if the overlay is in the active map, `false` otherwise.
+     * @return `true` if the overlay is in [activeOverlays], `false` otherwise.
      */
-    @Suppress("unused") // Public API: Used by library consumers
     fun isOverlayActive(id: String): Boolean = _activeOverlays.value.containsKey(id)
 
     private fun startService(context: Context, id: String, entry: ActiveOverlay) {

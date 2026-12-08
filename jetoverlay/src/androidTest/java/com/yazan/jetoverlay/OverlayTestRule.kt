@@ -38,7 +38,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * initialises the SDK with a recording content factory, and cleans up so the service is stopped after each test.
  *
  * Overlay content is a 64 dp magenta square that counts taps, except for ids starting with `fixed`, whose content
- * fills the window so the window size can be measured.
+ * fills the window so the window size can be measured. Tapping an overlay whose id starts with `closable` hides it
+ * from inside its own click handler, like a close button.
  */
 class OverlayTestRule(
     private val dismissConfig: OverlayDismissConfig = OverlayDismissConfig(),
@@ -82,7 +83,10 @@ class OverlayTestRule(
                 modifier
                     .then(size)
                     .background(Color.Magenta)
-                    .clickable { taps.getOrPut(id) { AtomicInteger() }.incrementAndGet() }
+                    .clickable {
+                        taps.getOrPut(id) { AtomicInteger() }.incrementAndGet()
+                        if (id.startsWith("closable")) OverlaySdk.hide(id)
+                    }
                     .onGloballyPositioned { hosts[id] = view }
             )
         })

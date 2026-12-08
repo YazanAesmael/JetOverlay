@@ -3,6 +3,7 @@
 package com.yazan.jetoverlay.internal
 
 import android.content.Context
+import android.view.MotionEvent
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
@@ -43,6 +44,18 @@ internal open class OverlayViewWrapper(context: Context) :
     // The actual Compose host
     private val composeView = ComposeView(context)
 
+    /** Where the finger went down on screen, for the current or last gesture. */
+    var downRawX = 0f
+        private set
+    var downRawY = 0f
+        private set
+
+    /** Where the finger is on screen, as of the touch event being handled now. */
+    var lastRawX = 0f
+        private set
+    var lastRawY = 0f
+        private set
+
     init {
         // 1. Initialize the SavedStateRegistry (must be done before lifecycle)
         savedStateController.performRestore(null)
@@ -63,6 +76,20 @@ internal open class OverlayViewWrapper(context: Context) :
 
         // 5. Define disposal strategy
         composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+    }
+
+    /**
+     * Records the finger's screen position before the content handles the event. Compose only reports positions
+     * relative to the window, which shift while the window itself is being dragged.
+     */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            downRawX = event.rawX
+            downRawY = event.rawY
+        }
+        lastRawX = event.rawX
+        lastRawY = event.rawY
+        return super.dispatchTouchEvent(event)
     }
 
     /**

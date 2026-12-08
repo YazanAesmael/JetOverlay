@@ -153,6 +153,27 @@ class OverlaySdkTest {
     }
 
     @Test
+    fun updateReplacesThePayloadOfAnActiveOverlay() {
+        initialize()
+        val config = OverlayConfig(id = "a", initialX = 10)
+        OverlaySdk.show(context, config, payload = "old")
+
+        val updated = OverlaySdk.update("a", "new")
+
+        assertTrue(updated)
+        assertEquals(OverlaySdk.ActiveOverlay(config, "new"), OverlaySdk.activeOverlays.value.getValue("a"))
+        assertEquals("update() must not start the service again", 1, platform.starts)
+    }
+
+    @Test
+    fun updateOfAnInactiveIdReturnsFalseAndAddsNothing() {
+        initialize()
+
+        assertFalse(OverlaySdk.update("missing", "payload"))
+        assertTrue(OverlaySdk.activeOverlays.value.isEmpty())
+    }
+
+    @Test
     fun hideAndIsOverlayActiveWorkBeforeInitialize() {
         OverlaySdk.hide("nothing")
 
