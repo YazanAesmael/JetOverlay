@@ -35,4 +35,6 @@ plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.android.library) apply false
+    // Gives the root project a publishToMavenLocal task, so JitPack does not inject its own publishing config
+    `maven-publish`
 }
