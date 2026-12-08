@@ -89,7 +89,7 @@ class OverlayService : Service() {
         if (intent?.action == ACTION_STOP) {
             // Sent with startService (the notification's Stop action), so no startForeground is owed for it.
             OverlaySdk.hideAllOnStop()
-            stopService()
+            stopAndTearDown()
             return START_NOT_STICKY
         }
 
@@ -368,10 +368,10 @@ class OverlayService : Service() {
             OverlaySdk.serviceRunning = true
             return
         }
-        stopService()
+        stopAndTearDown()
     }
 
-    private fun stopService() {
+    private fun stopAndTearDown() {
         OverlaySdk.serviceRunning = false
         if (stopSelfResult(lastStartId)) {
             stopped = true
@@ -417,7 +417,7 @@ class OverlayService : Service() {
             }
             val reason = OverlayFailure.forServiceStart(e)
             OverlaySdk.activeOverlays.value.forEach { (id, entry) -> OverlaySdk.reportFailure(id, entry, reason, e) }
-            stopService()
+            stopAndTearDown()
             return false
         }
     }
