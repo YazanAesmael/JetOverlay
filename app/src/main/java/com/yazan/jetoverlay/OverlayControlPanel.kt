@@ -63,8 +63,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yazan.jetoverlay.api.OverlayConfig
 import com.yazan.jetoverlay.api.OverlaySdk
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * The main dashboard for the sample application.
@@ -195,9 +193,14 @@ fun OverlayControlPanel(modifier: Modifier = Modifier) {
                                     OverlaySdk.hide(option.id)
                                 } else {
                                     // Calculate circular position
-                                    val angle = Math.toRadians((360.0 / options.size) * index)
-                                    val startX = (centerX + radius * cos(angle)).toInt() - overlayHalfSize
-                                    val startY = (centerY + radius * sin(angle)).toInt() - overlayHalfSize
+                                    val (startX, startY) = circleSlot(
+                                        index = index,
+                                        count = options.size,
+                                        centerX = centerX,
+                                        centerY = centerY,
+                                        radius = radius,
+                                        halfSize = overlayHalfSize
+                                    )
 
                                     OverlaySdk.show(
                                         context = context,
