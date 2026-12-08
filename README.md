@@ -89,7 +89,9 @@ fun MyOverlayContent(modifier: Modifier, id: String, payload: Any?) {
 
 ### 2. Request Permissions & Show Overlay
 
-JetOverlay does not request permissions for you. Before showing an overlay, your app must be allowed to **display over other apps** (`SYSTEM_ALERT_WINDOW`). Without it, the overlay silently fails to appear. On Android 13+ you should also request `POST_NOTIFICATIONS`, so the foreground service notification is visible.
+JetOverlay does not request permissions for you. Before showing an overlay, your app must be allowed to **display over other apps** (`SYSTEM_ALERT_WINDOW`). Without it, `show()` does not add the overlay: it never appears in `OverlaySdk.activeOverlays`, and the reason is logged under the tag `JetOverlay`. On Android 13+ you should also request `POST_NOTIFICATIONS`, so the foreground service notification is visible.
+
+Call `show()` while your app is in the foreground. From Android 12, apps may not start a foreground service from the background; JetOverlay then logs the refusal and shows nothing instead of crashing. Calling `show()` before `initialize()` throws an `IllegalStateException`.
 
 ```kotlin
 val context = LocalContext.current
@@ -116,7 +118,7 @@ Button(onClick = {
 
 ```
 
-To remove an overlay, call `OverlaySdk.hide("chat_head_1")`. The [`app`](app) module contains a complete working example, including the notification permission flow.
+To give an overlay that is on screen new data, call `OverlaySdk.update("chat_head_1", newPayload)` (or `show()` again with the same id); your content recomposes in the same window. To remove an overlay, call `OverlaySdk.hide("chat_head_1")`. When the last overlay is hidden, the service and its notification go away. The [`app`](app) module contains a complete working example, including the notification permission flow.
 
 ---
 
@@ -131,7 +133,7 @@ OverlaySdk.initialize(
     // ... other configs
     dismissConfig = OverlayDismissConfig(
         deleteEnabled = true,               // Set false to hide the trash can / disable drag-to-dismiss
-        dragEnabled = true,                 // Set false to lock overlays in place
+        dragEnabled = true,                 // Set false to lock overlays in place; your content then gets every touch
         icon = Icons.Filled.Delete,         // Use your own icon
         iconColor = Color.White,            // Icon tint
         backgroundColor = Color(0x80000000),// Normal background (semi-transparent black)
@@ -144,7 +146,7 @@ OverlaySdk.initialize(
 
 ### 2. Notifications
 
-Android requires a persistent notification for foreground services. You can customize the text and channel details.
+Android requires a persistent notification for foreground services. It is shown while at least one overlay is on screen, and its **Stop** action hides every overlay. You can customize the text and channel details. To translate the Stop label, override the string resource `jetoverlay_notification_stop` in your app.
 
 ```kotlin
 OverlaySdk.initialize(
@@ -153,7 +155,7 @@ OverlaySdk.initialize(
         channelName = "Active Floating Widgets",
         title = "Widget Active",
         message = "Drag to move, drag to bottom to close",
-        iconResId = R.drawable.ic_my_logo // Optional custom small icon
+        iconResId = R.drawable.ic_my_logo // Small icon; without it the system info icon is used
     ),
     // ...
 )
@@ -171,8 +173,8 @@ OverlaySdk.show(
     config = OverlayConfig(
         id = "video_player",          // Unique ID; showing the same ID again updates its payload
         initialX = 50,        // Pixels from the left edge
-        initialY = 50,        // Pixels from the top edge
-        width = 200.dp,   // Optional: Fix the window size
+        initialY = 50,        // Pixels from the top of the overlay area (below the status bar)
+        width = 200.dp,       // Optional: fixed window size in dp (omit to fit the content)
         height = 120.dp
     )
 )

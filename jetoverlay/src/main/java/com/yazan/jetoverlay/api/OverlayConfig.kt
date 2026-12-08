@@ -13,10 +13,16 @@ import androidx.compose.ui.unit.Dp
  * and starting position on the screen.
  *
  * @property id A unique identifier for this overlay. Used to update or hide specific overlays.
- * @property initialX The initial X coordinate (in pixels) for the overlay window. Defaults to 0.
- * @property initialY The initial Y coordinate (in pixels) for the overlay window. Defaults to 0.
- * @property width The initial width of the overlay. Defaults to [Dp.Unspecified] (wrap content).
- * @property height The initial height of the overlay. Defaults to [Dp.Unspecified] (wrap content).
+ * @property initialX The initial X position of the window's left edge, in pixels. Defaults to 0.
+ * @property initialY The initial Y position of the window's top edge, in pixels, measured from the top of the area
+ * where Android places overlay windows (below the status bar on most devices). Defaults to 0.
+ * @property width The window width in dp. Defaults to [Dp.Unspecified], which sizes the window to its content;
+ * zero or negative values do the same.
+ * @property height The window height in dp. Defaults to [Dp.Unspecified], which sizes the window to its content;
+ * zero or negative values do the same.
+ *
+ * The initial position only places a new window: showing an id that is already on screen keeps its current
+ * position (the user may have dragged it) but applies a new width or height.
  */
 data class OverlayConfig(
     val id: String,
@@ -30,16 +36,18 @@ data class OverlayConfig(
  * A functional interface for defining the UI content of an overlay.
  *
  * Implementations of this interface are responsible for emitting the Composable content
- * that will be rendered inside the floating window.
+ * that will be rendered inside the floating window. Content is composed once per window and recomposes when the
+ * overlay's payload changes.
  */
 fun interface OverlayContentFactory {
     /**
      * Composable content for the overlay.
      *
-     * @param modifier A [Modifier] provided by the SDK that **must** be applied to the root
-     * layout of your content to enable physics-based dragging and touch handling.
+     * @param modifier A [Modifier] provided by the SDK; apply it to the root layout of your content. Dragging is
+     * handled by the SDK around your content and does not depend on it.
      * @param id The unique identifier of the overlay being rendered.
-     * @param payload Optional data passed via [OverlaySdk.show], useful for injecting state.
+     * @param payload The overlay's current payload, from [OverlaySdk.show] or [OverlaySdk.update]. Your content
+     * recomposes when it changes.
      */
     @Composable
     fun Content(
