@@ -118,6 +118,29 @@ class OverlaySdkTest {
     }
 
     @Test
+    fun aServiceThatCouldNotEnterTheForegroundIsNotStartedAndTheProblemIsLogged() {
+        initialize()
+        platform.foregroundProblem = "the app's manifest does not declare android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
+
+        OverlaySdk.show(context, OverlayConfig(id = "stripped"))
+
+        assertFalse(OverlaySdk.isOverlayActive("stripped"))
+        assertEquals(0, platform.starts)
+        assertTrue(logger.lines.toString(), logger.lines.any { it.startsWith("E") && "stripped" in it && "FOREGROUND_SERVICE_SPECIAL_USE" in it })
+    }
+
+    @Test
+    fun theForegroundCheckIsSkippedWhileTheServiceIsRunning() {
+        initialize()
+        OverlaySdk.serviceRunning = true
+        platform.foregroundProblem = "would fail"
+
+        OverlaySdk.show(context, OverlayConfig(id = "a"))
+
+        assertTrue(OverlaySdk.isOverlayActive("a"))
+    }
+
+    @Test
     fun serviceStartRefusedByAndroidDoesNotThrowAndRollsTheOverlayBack() {
         initialize()
         // ForegroundServiceStartNotAllowedException (Android 12+) is an IllegalStateException.
@@ -193,10 +216,13 @@ class OverlaySdkTest {
 
     private class FakePlatform : OverlayPlatform {
         var canDraw = true
+        var foregroundProblem: String? = null
         var startError: Throwable? = null
         var starts = 0
 
         override fun canDrawOverlays(context: Context) = canDraw
+
+        override fun foregroundServiceProblem(context: Context) = foregroundProblem
 
         override fun startOverlayService(context: Context) {
             starts++

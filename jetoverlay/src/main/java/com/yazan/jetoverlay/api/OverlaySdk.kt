@@ -131,6 +131,13 @@ object OverlaySdk {
             reportFailure(id, entry = null, reason = OverlayFailure.PERMISSION_MISSING)
             return
         }
+        // Starting a service that then cannot enter the foreground makes Android end the app, so check first.
+        if (!serviceRunning) {
+            platform.foregroundServiceProblem(context)?.let { problem ->
+                reportFailure(id, entry = null, reason = OverlayFailure.SERVICE_START_FAILED, detail = problem)
+                return
+            }
+        }
         val entry = ActiveOverlay(config, payload)
         _activeOverlays.update { current ->
             registry.show(current, id, entry).state
@@ -194,13 +201,19 @@ object OverlaySdk {
      * Takes a failed overlay out of the active overlays and logs why. [entry] is the state that failed: if the
      * overlay was shown again in the meantime, the newer state is left alone. Pass null when nothing was added.
      */
-    internal fun reportFailure(id: String, entry: ActiveOverlay?, reason: OverlayFailure, cause: Throwable? = null) {
+    internal fun reportFailure(
+        id: String,
+        entry: ActiveOverlay?,
+        reason: OverlayFailure,
+        cause: Throwable? = null,
+        detail: String? = null,
+    ) {
         if (entry != null) {
             _activeOverlays.update { current ->
                 if (current[id] === entry) registry.hide(current, id).state else current
             }
         }
-        logger.error("Overlay '$id' was not shown: ${reason.description}.", cause)
+        logger.error("Overlay '$id' was not shown: ${reason.description}${detail?.let { " ($it)" } ?: ""}.", cause)
     }
 
     /** The notification's Stop action: every overlay goes away. */

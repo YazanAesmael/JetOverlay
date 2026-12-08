@@ -399,7 +399,11 @@ class OverlayService : Service() {
         super.onDestroy()
     }
 
-    /** Moves the service to the foreground. On failure, rolls back every overlay and stops. */
+    /**
+     * Moves the service to the foreground. On failure, rolls back every overlay, logs why, and stops. A service
+     * started with startForegroundService that stops without entering the foreground makes Android end the app,
+     * so this is a last resort: show() checks the manifest before starting the service.
+     */
     private fun enterForeground(): Boolean {
         try {
             OverlaySdk.platform.startForeground(this, NOTIFICATION_ID, notification)
