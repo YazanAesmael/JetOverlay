@@ -4,16 +4,16 @@
 ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 ![API](https://img.shields.io/badge/API-26%2B-brightgreen.svg)
 
-**JetOverlay** is a modern, lightweight Android library built entirely with **Jetpack Compose**. It allows you to easily display floating overlay windows (like Chat Heads or Bubbles) over other apps, managing the complex `WindowManager` lifecycle and permissions for you.
+**JetOverlay** is a modern, lightweight Android library built entirely with **Jetpack Compose**. It allows you to easily display floating overlay windows (like Chat Heads or Bubbles) over other apps, managing the complex `WindowManager` and foreground-service lifecycle for you. Granting the required permissions stays in your app's hands (see [Quick Start](#-quick-start)).
 
 ## ✨ Features
 
 * **100% Jetpack Compose:** Write your overlay UI using standard Composable functions.
-* **Physics-Based Dragging:** Smooth, natural movement logic built-in.
+* **Draggable Overlays:** Drag overlays anywhere on screen, with an option to lock them in place.
 * **Lifecycle Aware:** Automatically handles `ViewModelStore` and `LifecycleOwner` for your overlays, preventing memory leaks.
 * **Drag-to-Dismiss:** Built-in "Trash Can" target to easily close overlays by dragging them to the bottom.
 * **Customizable:** Control notification channels, dismiss targets, and overlay configuration with a simple API.
-* **Permission Handling:** Helper functions to check and request `SYSTEM_ALERT_WINDOW` permission.
+* **Manifest Ready:** The library declares `SYSTEM_ALERT_WINDOW`, the foreground service and `POST_NOTIFICATIONS`. Your app still has to ask the user to grant them (Quick Start shows how).
 * **Android 14 Ready:** Compliant with the latest Foreground Service policies.
 
 ## 📱 Demo
@@ -29,7 +29,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("[https://jitpack.io](https://jitpack.io)") }
+        maven { url = uri("https://jitpack.io") }
     }
 }
 
@@ -63,8 +63,8 @@ class MyApp : Application() {
                 message = "Tap to manage active overlays"
             ),
             // Define how to render content based on an ID
-            factory = { id, payload ->
-                MyOverlayContent(id, payload)
+            factory = { modifier, id, payload ->
+                MyOverlayContent(modifier, id, payload)
             }
         )
     }
@@ -72,10 +72,11 @@ class MyApp : Application() {
 
 // Your Composable Content
 @Composable
-fun MyOverlayContent(id: String, payload: Any?) {
+fun MyOverlayContent(modifier: Modifier, id: String, payload: Any?) {
     Card(
         shape = CircleShape,
-        modifier = Modifier.size(60.dp),
+        // Apply the SDK-provided modifier to your root layout
+        modifier = modifier.size(60.dp),
         elevation = CardDefaults.cardElevation(8.dp)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
@@ -86,29 +87,36 @@ fun MyOverlayContent(id: String, payload: Any?) {
 
 ```
 
-### 2. Check Permissions & Show Overlay
+### 2. Request Permissions & Show Overlay
 
-In your Activity or ViewModel, check for permission and trigger the overlay.
+JetOverlay does not request permissions for you. Before showing an overlay, your app must be allowed to **display over other apps** (`SYSTEM_ALERT_WINDOW`). Without it, the overlay silently fails to appear. On Android 13+ you should also request `POST_NOTIFICATIONS`, so the foreground service notification is visible.
 
 ```kotlin
 val context = LocalContext.current
 
 Button(onClick = {
-    if (OverlaySdk.checkPermission(context)) {
+    if (Settings.canDrawOverlays(context)) {
         // Permission granted, show the overlay
         OverlaySdk.show(
-            id = "chat_head_1",
-            config = OverlayConfig(initialX = 100, initialY = 200)
+            context = context,
+            config = OverlayConfig(id = "chat_head_1", initialX = 100, initialY = 200)
         )
     } else {
-        // Request permission
-        OverlaySdk.requestPermission(context)
+        // Send the user to the "Display over other apps" settings screen
+        context.startActivity(
+            Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                "package:${context.packageName}".toUri()
+            )
+        )
     }
 }) {
     Text("Show Overlay")
 }
 
 ```
+
+To remove an overlay, call `OverlaySdk.hide("chat_head_1")`. The [`app`](app) module contains a complete working example, including the notification permission flow.
 
 ---
 
@@ -122,12 +130,13 @@ By default, dragging an overlay to the bottom of the screen shows a "Trash Can" 
 OverlaySdk.initialize(
     // ... other configs
     dismissConfig = OverlayDismissConfig(
-        enabled = true,                     // Set false to disable completely
+        deleteEnabled = true,               // Set false to hide the trash can / disable drag-to-dismiss
+        dragEnabled = true,                 // Set false to lock overlays in place (needs a release newer than 1.1.0)
         icon = Icons.Filled.Delete,         // Use your own icon
         iconColor = Color.White,            // Icon tint
         backgroundColor = Color(0x80000000),// Normal background (semi-transparent black)
         activeBackgroundColor = Color.Red,  // Background when hovering (ready to delete)
-        size = 80.dp                        // Size of the target circle
+        size = 60.dp                        // Size of the target circle (default: 60.dp)
     )
 )
 
@@ -157,11 +166,12 @@ When calling `OverlaySdk.show()`, you can pass specific configurations for that 
 
 ```kotlin
 OverlaySdk.show(
-    id = "video_player",
+    context = context,
     payload = VideoData(url = "..."), // Pass data to your Composable
     config = OverlayConfig(
-        initialX = 50,
-        initialY = 50,
+        id = "video_player",          // Unique ID; showing the same ID again updates its payload
+        initialX = 50,        // Pixels from the left edge
+        initialY = 50,        // Pixels from the top edge
         width = 200.dp,   // Optional: Fix the window size
         height = 120.dp
     )
@@ -195,7 +205,7 @@ Join the conversation! We want to hear from you.
 
 ## 📄 License
 
-Distributed under the Apache 2.0 License. See `LICENSE` for more information.
+Distributed under the Apache License 2.0. See [`LICENSE`](LICENSE) for the full text.
 
 ```
 Copyright 2026 Yazan Aesmael
@@ -204,7 +214,7 @@ Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
 You may obtain a copy of the License at
 
-    [http://www.apache.org/licenses/LICENSE-2.0](http://www.apache.org/licenses/LICENSE-2.0)
+    http://www.apache.org/licenses/LICENSE-2.0
 
 Unless required by applicable law or agreed to in writing, software
 distributed under the License is distributed on an "AS IS" BASIS,
