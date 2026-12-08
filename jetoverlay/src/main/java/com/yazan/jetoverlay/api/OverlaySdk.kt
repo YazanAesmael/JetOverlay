@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.yazan.jetoverlay.internal.AndroidLogger
 import com.yazan.jetoverlay.internal.AndroidOverlayPlatform
+import com.yazan.jetoverlay.internal.OverlayFailure
 import com.yazan.jetoverlay.internal.OverlayLogger
 import com.yazan.jetoverlay.internal.OverlayPlatform
 import com.yazan.jetoverlay.internal.OverlayRegistry
@@ -94,8 +95,11 @@ object OverlaySdk {
      * @throws IllegalStateException if [initialize] has not been called.
      */
     internal fun getContentFactory(): OverlayContentFactory {
-        return contentFactory ?: throw IllegalStateException("OverlaySdk.initialize() must be called first. Did you forget to initialize in your Application class?")
+        return contentFactory ?: throw IllegalStateException(NOT_INITIALIZED_MESSAGE)
     }
+
+    private const val NOT_INITIALIZED_MESSAGE =
+        "OverlaySdk.initialize() must be called before show(). Call it once, for example in Application.onCreate()."
 
     /**
      * Displays a new overlay or updates an existing one.
@@ -109,10 +113,18 @@ object OverlaySdk {
      * @param payload Optional data to pass to your [OverlayContentFactory]. Defaults to null.
      */
     fun show(context: Context, config: OverlayConfig, payload: Any? = null) {
-        _activeOverlays.update { current ->
-            registry.show(current, config.id, ActiveOverlay(config, payload)).state
+        checkNotNull(contentFactory) { NOT_INITIALIZED_MESSAGE }
+        val id = config.id
+        // A new window needs the permission; an overlay that is already showing only gets a new payload.
+        if (!isOverlayActive(id) && !platform.canDrawOverlays(context)) {
+            reportFailure(id, entry = null, reason = OverlayFailure.PERMISSION_MISSING)
+            return
         }
-        startService(context)
+        val entry = ActiveOverlay(config, payload)
+        _activeOverlays.update { current ->
+            registry.show(current, id, entry).state
+        }
+        startService(context, id, entry)
     }
 
     /**
@@ -138,8 +150,26 @@ object OverlaySdk {
     @Suppress("unused") // Public API: Used by library consumers
     fun isOverlayActive(id: String): Boolean = _activeOverlays.value.containsKey(id)
 
-    private fun startService(context: Context) {
-        platform.startOverlayService(context)
+    private fun startService(context: Context, id: String, entry: ActiveOverlay) {
+        try {
+            platform.startOverlayService(context)
+        } catch (e: Exception) {
+            // For example ForegroundServiceStartNotAllowedException when show() is called from the background.
+            reportFailure(id, entry, OverlayFailure.forServiceStart(e), e)
+        }
+    }
+
+    /**
+     * Takes a failed overlay out of the active overlays and logs why. [entry] is the state that failed: if the
+     * overlay was shown again in the meantime, the newer state is left alone. Pass null when nothing was added.
+     */
+    internal fun reportFailure(id: String, entry: ActiveOverlay?, reason: OverlayFailure, cause: Throwable? = null) {
+        if (entry != null) {
+            _activeOverlays.update { current ->
+                if (current[id] === entry) registry.hide(current, id).state else current
+            }
+        }
+        logger.error("Overlay '$id' was not shown: ${reason.description}.", cause)
     }
 
     /** Puts the SDK back to its uninitialised state so tests do not depend on each other. */

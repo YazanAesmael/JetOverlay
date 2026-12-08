@@ -22,6 +22,7 @@ import com.yazan.jetoverlay.api.OverlaySdk
 import com.yazan.jetoverlay.internal.DismissFeedback
 import com.yazan.jetoverlay.internal.DismissGeometry
 import com.yazan.jetoverlay.internal.DismissTargetView
+import com.yazan.jetoverlay.internal.OverlayFailure
 import com.yazan.jetoverlay.internal.OverlayRegistry
 import com.yazan.jetoverlay.internal.OverlayViewWrapper
 import kotlinx.coroutines.CoroutineScope
@@ -103,6 +104,10 @@ class OverlayService : Service() {
 
     private fun addOverlay(id: String, data: OverlaySdk.ActiveOverlay) {
         if (activeViews.containsKey(id)) return
+        if (!OverlaySdk.platform.canDrawOverlays(this)) {
+            OverlaySdk.reportFailure(id, data, OverlayFailure.PERMISSION_MISSING)
+            return
+        }
 
         val viewWrapper = OverlayViewWrapper(this)
 
@@ -191,7 +196,8 @@ class OverlayService : Service() {
             viewWrapper.resume()
             activeViews[id] = viewWrapper
         } catch (e: Exception) {
-            OverlaySdk.logger.error("Could not add the window for overlay '$id'", e)
+            viewWrapper.destroy()
+            OverlaySdk.reportFailure(id, data, OverlayFailure.forWindowAdd(e), e)
         }
     }
 
