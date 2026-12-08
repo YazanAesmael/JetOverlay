@@ -6,7 +6,9 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -25,6 +27,7 @@ import com.yazan.jetoverlay.internal.DismissTargetView
 import com.yazan.jetoverlay.internal.OverlayFailure
 import com.yazan.jetoverlay.internal.OverlayRegistry
 import com.yazan.jetoverlay.internal.OverlayViewWrapper
+import com.yazan.jetoverlay.internal.checkMainThread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,13 +36,25 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
 /**
- * The core Service responsible for managing the lifecycle of floating overlay windows.
+ * The foreground service that owns the overlay windows.
+ *
+ * [OverlaySdk.show] starts it. It adds and removes windows to match [OverlaySdk.activeOverlays] and stops itself,
+ * removing its notification, as soon as no overlay is left. Overlays cannot outlive the app's process, so the
+ * service is not restarted after the process dies.
  */
 class OverlayService : Service() {
 
     private val windowManager by lazy { getSystemService(WINDOW_SERVICE) as WindowManager }
-    private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val serviceScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val activeViews = mutableMapOf<String, OverlayViewWrapper>()
+
+    /** The newest start request. A stop is only accepted for it, so a start that is still queued is never lost. */
+    private var lastStartId = 0
+    private var inForeground = false
+    private var observing = false
+    private var stopped = false
+    private var stopCheckPosted = false
 
     // The single "Trash Can" view shared by all overlays
     private var dismissView: DismissTargetView? = null
@@ -54,13 +69,25 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        startForegroundNotification()
-        setupDismissView()
-        observeOverlays()
+        OverlaySdk.serviceRunning = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        return START_STICKY
+        checkMainThread()
+        lastStartId = startId
+        if (stopped) return START_NOT_STICKY
+
+        // Every start request has to be answered with startForeground, or Android stops the app.
+        if (!enterForeground()) return START_NOT_STICKY
+
+        if (!observing) {
+            observing = true
+            setupDismissView()
+            observeOverlays()
+        }
+        // Started with nothing to show, for example re-created after the process died: stop again.
+        if (isIdle()) scheduleStopCheck()
+        return START_NOT_STICKY
     }
 
     private fun setupDismissView() {
@@ -97,9 +124,15 @@ class OverlayService : Service() {
     }
 
     private fun synchronizeViews(requestedOverlays: Map<String, OverlaySdk.ActiveOverlay>) {
+        checkMainThread()
+        if (stopped) return
         val diff = OverlayRegistry.diff(activeViews.keys.toSet(), requestedOverlays)
         diff.removed.forEach { removeOverlay(it) }
         diff.added.forEach { (id, overlayData) -> addOverlay(id, overlayData) }
+
+        // Decide about stopping only once the whole change is applied and the current main-thread work is done,
+        // so that hide(a) followed by show(b) never stops the service under b.
+        if (isIdle()) scheduleStopCheck()
     }
 
     private fun addOverlay(id: String, data: OverlaySdk.ActiveOverlay) {
@@ -234,36 +267,103 @@ class OverlayService : Service() {
     }
 
     private fun removeOverlay(id: String) {
-        activeViews.remove(id)?.let { view ->
-            try {
-                view.destroy()
-                windowManager.removeView(view)
-            } catch (e: Exception) {
-                OverlaySdk.logger.warn("Could not remove the window for overlay '$id'", e)
-            }
+        checkMainThread()
+        val view = activeViews.remove(id) ?: return
+        // Detach synchronously so the composition is disposed before the lifecycle and ViewModels are torn down.
+        removeWindow(view, "overlay '$id'")
+        view.destroy()
+    }
+
+    private fun removeWindow(view: OverlayViewWrapper, what: String) {
+        try {
+            windowManager.removeViewImmediate(view)
+        } catch (e: Exception) {
+            OverlaySdk.logger.warn("Could not remove the window for $what", e)
         }
-        if (activeViews.isEmpty()) {
-            stopSelf()
+    }
+
+    private fun removeAllWindows() {
+        activeViews.keys.toList().forEach { removeOverlay(it) }
+        dismissView?.let {
+            removeWindow(it, "the dismiss target")
+            it.destroy()
+        }
+        dismissView = null
+    }
+
+    private fun isIdle(): Boolean = activeViews.isEmpty() && OverlaySdk.activeOverlays.value.isEmpty()
+
+    private fun scheduleStopCheck() {
+        if (stopCheckPosted || stopped) return
+        stopCheckPosted = true
+        mainHandler.post {
+            stopCheckPosted = false
+            stopIfIdle()
+        }
+    }
+
+    private fun stopIfIdle() {
+        if (stopped || !isIdle()) return
+        // Tell show() the service is going away before looking one last time: a show() racing with this stop
+        // either sees the flag and starts a new service, or its overlay is seen here and the service stays.
+        OverlaySdk.serviceRunning = false
+        if (!isIdle()) {
+            OverlaySdk.serviceRunning = true
+            return
+        }
+        stopService()
+    }
+
+    private fun stopService() {
+        OverlaySdk.serviceRunning = false
+        if (stopSelfResult(lastStartId)) {
+            stopped = true
+            serviceScope.cancel()
+            mainHandler.removeCallbacksAndMessages(null)
+            removeAllWindows()
+        } else {
+            // A newer start request is already queued; onStartCommand handles it.
+            OverlaySdk.serviceRunning = true
         }
     }
 
     override fun onDestroy() {
-        super.onDestroy()
+        checkMainThread()
+        val stoppedFromOutside = !stopped
+        stopped = true
         serviceScope.cancel()
+        mainHandler.removeCallbacksAndMessages(null)
+        removeAllWindows()
+        OverlaySdk.serviceRunning = false
+        if (stoppedFromOutside) {
+            // Stopped by something other than this class: the windows are gone, so the overlays are too.
+            OverlaySdk.onServiceStoppedFromOutside()
+        }
+        super.onDestroy()
+    }
 
-        activeViews.keys.toList().forEach { removeOverlay(it) }
-
-        dismissView?.let {
-            try {
-                it.destroy()
-                windowManager.removeView(it)
-            } catch (e: Exception) {
-                OverlaySdk.logger.warn("Could not remove the dismiss target window", e)
+    /** Moves the service to the foreground. On failure, rolls back every overlay and stops. */
+    private fun enterForeground(): Boolean {
+        try {
+            OverlaySdk.platform.startForeground(this, NOTIFICATION_ID, notification)
+            inForeground = true
+            return true
+        } catch (e: Exception) {
+            if (inForeground) {
+                // A repeated call failed, but the service is already in the foreground: keep going.
+                OverlaySdk.logger.warn("Repeated startForeground failed; the overlay service stays in the foreground", e)
+                return true
             }
+            val reason = OverlayFailure.forServiceStart(e)
+            OverlaySdk.activeOverlays.value.forEach { (id, entry) -> OverlaySdk.reportFailure(id, entry, reason, e) }
+            stopService()
+            return false
         }
     }
 
-    private fun startForegroundNotification() {
+    private val notification: Notification by lazy { buildNotification() }
+
+    private fun buildNotification(): Notification {
         val config = OverlaySdk.notificationConfig
         val manager = getSystemService(NotificationManager::class.java)
 
@@ -278,20 +378,16 @@ class OverlayService : Service() {
         val builder =
             Notification.Builder(this, config.channelId)
 
-        val notification = builder
+        return builder
             .setContentTitle(config.title)
             .setContentText(config.message)
             .setSmallIcon(smallIcon)
             .build()
-
-        try {
-            OverlaySdk.platform.startForeground(this, 101, notification)
-        } catch (e: Exception) {
-            OverlaySdk.logger.error("Could not move the overlay service to the foreground", e)
-        }
     }
 
     private companion object {
+        const val NOTIFICATION_ID = 101
+
         /** Distance in pixels from the trash can centre at which the swallow effect starts and a drop dismisses. */
         const val DISMISS_RADIUS_PX = 350f
 

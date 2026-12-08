@@ -59,6 +59,42 @@ class OverlaySdkTest {
     }
 
     @Test
+    fun showDoesNotStartTheServiceAgainWhileItIsRunning() {
+        initialize()
+        OverlaySdk.serviceRunning = true
+
+        OverlaySdk.show(context, OverlayConfig(id = "a"))
+        OverlaySdk.show(context, OverlayConfig(id = "b"))
+
+        assertEquals(0, platform.starts)
+        assertEquals(setOf("a", "b"), OverlaySdk.activeOverlays.value.keys)
+    }
+
+    @Test
+    fun showStartsTheServiceAgainOnceItHasStopped() {
+        initialize()
+        OverlaySdk.show(context, OverlayConfig(id = "a"))
+        OverlaySdk.hide("a")
+        OverlaySdk.serviceRunning = false
+
+        OverlaySdk.show(context, OverlayConfig(id = "b"))
+
+        assertEquals(2, platform.starts)
+    }
+
+    @Test
+    fun aServiceStoppedFromOutsideTakesItsOverlaysWithIt() {
+        initialize()
+        OverlaySdk.show(context, OverlayConfig(id = "a"))
+        OverlaySdk.show(context, OverlayConfig(id = "b"))
+
+        OverlaySdk.onServiceStoppedFromOutside()
+
+        assertTrue(OverlaySdk.activeOverlays.value.isEmpty())
+        assertTrue(logger.lines.toString(), logger.lines.any { it.startsWith("W") && "a" in it && "b" in it })
+    }
+
+    @Test
     fun showWithoutTheOverlayPermissionIsNotAddedAndIsLogged() {
         initialize()
         platform.canDraw = false

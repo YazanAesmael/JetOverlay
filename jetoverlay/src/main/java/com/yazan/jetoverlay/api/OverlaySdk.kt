@@ -43,6 +43,10 @@ object OverlaySdk {
     /** Where the library writes diagnostics; replaced in tests. */
     internal var logger: OverlayLogger = AndroidLogger
 
+    /** True from the service's creation until it decides to stop; while true, show() does not start it again. */
+    @Volatile
+    internal var serviceRunning: Boolean = false
+
     private val _activeOverlays = MutableStateFlow<Map<String, ActiveOverlay>>(emptyMap())
 
     /**
@@ -124,7 +128,8 @@ object OverlaySdk {
         _activeOverlays.update { current ->
             registry.show(current, id, entry).state
         }
-        startService(context, id, entry)
+        // Read after the update: a service that is about to stop checks the overlays again after clearing this flag.
+        if (!serviceRunning) startService(context, id, entry)
     }
 
     /**
@@ -172,6 +177,14 @@ object OverlaySdk {
         logger.error("Overlay '$id' was not shown: ${reason.description}.", cause)
     }
 
+    /** The service was stopped by something else (for example the system): its windows, and so its overlays, are gone. */
+    internal fun onServiceStoppedFromOutside() {
+        val lost = _activeOverlays.value.keys
+        if (lost.isEmpty()) return
+        _activeOverlays.value = emptyMap()
+        logger.warn("The overlay service was stopped from outside; removed overlays $lost.")
+    }
+
     /** Puts the SDK back to its uninitialised state so tests do not depend on each other. */
     @VisibleForTesting
     internal fun resetForTesting() {
@@ -181,5 +194,6 @@ object OverlaySdk {
         _activeOverlays.value = emptyMap()
         platform = AndroidOverlayPlatform
         logger = AndroidLogger
+        serviceRunning = false
     }
 }
