@@ -39,7 +39,7 @@ Add the dependency to your app's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.YazanAesmael:JetOverlay:1.1.0")
+    implementation("com.github.YazanAesmael:JetOverlay:1.2.0")
 }
 
 ```
@@ -131,7 +131,7 @@ OverlaySdk.initialize(
     // ... other configs
     dismissConfig = OverlayDismissConfig(
         deleteEnabled = true,               // Set false to hide the trash can / disable drag-to-dismiss
-        dragEnabled = true,                 // Set false to lock overlays in place (needs a release newer than 1.1.0)
+        dragEnabled = true,                 // Set false to lock overlays in place
         icon = Icons.Filled.Delete,         // Use your own icon
         iconColor = Color.White,            // Icon tint
         backgroundColor = Color(0x80000000),// Normal background (semi-transparent black)
