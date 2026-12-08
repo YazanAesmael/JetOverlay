@@ -3,6 +3,7 @@ package com.yazan.jetoverlay.service
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.graphics.PixelFormat
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import com.yazan.jetoverlay.R
 import com.yazan.jetoverlay.api.OverlaySdk
 import com.yazan.jetoverlay.internal.DismissFeedback
 import com.yazan.jetoverlay.internal.DismissGeometry
@@ -43,8 +45,8 @@ import kotlinx.coroutines.flow.onEach
  * The foreground service that owns the overlay windows.
  *
  * [OverlaySdk.show] starts it. It adds, updates and removes windows to match [OverlaySdk.activeOverlays] and stops
- * itself, removing its notification, as soon as no overlay is left. Overlays cannot outlive the app's process, so
- * the service is not restarted after the process dies.
+ * itself, removing its notification, as soon as no overlay is left. The notification's Stop action hides every
+ * overlay. Overlays cannot outlive the app's process, so the service is not restarted after the process dies.
  */
 class OverlayService : Service() {
 
@@ -83,6 +85,13 @@ class OverlayService : Service() {
         checkMainThread()
         lastStartId = startId
         if (stopped) return START_NOT_STICKY
+
+        if (intent?.action == ACTION_STOP) {
+            // Sent with startService (the notification's Stop action), so no startForeground is owed for it.
+            OverlaySdk.hideAllOnStop()
+            stopService()
+            return START_NOT_STICKY
+        }
 
         // Every start request has to be answered with startForeground, or Android stops the app.
         if (!enterForeground()) return START_NOT_STICKY
@@ -426,10 +435,19 @@ class OverlayService : Service() {
         val builder =
             Notification.Builder(this, config.channelId)
 
+        val stopIntent = PendingIntent.getService(
+            this,
+            0,
+            Intent(this, OverlayService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val stopAction = Notification.Action.Builder(null, getString(R.string.jetoverlay_notification_stop), stopIntent).build()
+
         return builder
             .setContentTitle(config.title)
             .setContentText(config.message)
             .setSmallIcon(smallIcon)
+            .addAction(stopAction)
             .build()
     }
 
@@ -442,13 +460,16 @@ class OverlayService : Service() {
         var entry: OverlaySdk.ActiveOverlay by mutableStateOf(entry)
     }
 
-    private companion object {
-        const val NOTIFICATION_ID = 101
+    internal companion object {
+        /** Hides every overlay and stops the service; sent by the notification's Stop action. */
+        const val ACTION_STOP = "com.yazan.jetoverlay.action.STOP"
+
+        private const val NOTIFICATION_ID = 101
 
         /** Distance in pixels from the trash can centre at which the swallow effect starts and a drop dismisses. */
-        const val DISMISS_RADIUS_PX = 350f
+        private const val DISMISS_RADIUS_PX = 350f
 
         /** Assumed distance in pixels from the bottom of the display to the trash can centre. */
-        const val DISMISS_TARGET_OFFSET_FROM_BOTTOM_PX = 150
+        private const val DISMISS_TARGET_OFFSET_FROM_BOTTOM_PX = 150
     }
 }

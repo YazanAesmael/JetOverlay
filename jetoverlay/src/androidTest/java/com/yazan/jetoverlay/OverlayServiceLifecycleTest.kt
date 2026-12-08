@@ -49,6 +49,24 @@ class OverlayServiceLifecycleTest {
     }
 
     @Test
+    fun theNotificationStopActionHidesEveryOverlayAndStopsTheService() {
+        overlays.onMain {
+            OverlaySdk.show(overlays.context, OverlayConfig(id = "one", initialY = 300))
+            OverlaySdk.show(overlays.context, OverlayConfig(id = "two", initialY = 600))
+        }
+        val one = overlays.waitForWindow("one")
+        val two = overlays.waitForWindow("two")
+
+        // What the notification action sends.
+        overlays.context.startService(Intent(overlays.context, OverlayService::class.java).setAction(OverlayService.ACTION_STOP))
+
+        overlays.waitUntil("service stopped", timeoutMs = 5_000) { !overlays.isServiceRunning() }
+        assertTrue(OverlaySdk.activeOverlays.value.isEmpty())
+        assertFalse(overlays.isAttached(one))
+        assertFalse(overlays.isAttached(two))
+    }
+
+    @Test
     fun serviceThatCannotEnterTheForegroundStopsAndRollsBackItsOverlays() {
         OverlaySdk.platform = object : OverlayPlatform by AndroidOverlayPlatform {
             override fun startForeground(service: Service, notificationId: Int, notification: Notification) {

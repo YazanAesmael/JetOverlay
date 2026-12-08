@@ -174,6 +174,17 @@ class OverlaySdkTest {
     }
 
     @Test
+    fun theStopActionHidesEveryOverlay() {
+        initialize()
+        OverlaySdk.show(context, OverlayConfig(id = "a"))
+        OverlaySdk.show(context, OverlayConfig(id = "b"))
+
+        OverlaySdk.hideAllOnStop()
+
+        assertTrue(OverlaySdk.activeOverlays.value.isEmpty())
+    }
+
+    @Test
     fun hideAndIsOverlayActiveWorkBeforeInitialize() {
         OverlaySdk.hide("nothing")
 

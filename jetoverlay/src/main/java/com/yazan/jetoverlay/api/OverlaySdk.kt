@@ -203,6 +203,13 @@ object OverlaySdk {
         logger.error("Overlay '$id' was not shown: ${reason.description}.", cause)
     }
 
+    /** The notification's Stop action: every overlay goes away. */
+    internal fun hideAllOnStop() {
+        val stopped = _activeOverlays.value.keys
+        _activeOverlays.value = emptyMap()
+        if (stopped.isNotEmpty()) logger.debug("Stop action hid overlays $stopped.")
+    }
+
     /** The service was stopped by something else (for example the system): its windows, and so its overlays, are gone. */
     internal fun onServiceStoppedFromOutside() {
         val lost = _activeOverlays.value.keys
