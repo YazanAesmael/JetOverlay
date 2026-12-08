@@ -191,6 +191,20 @@ Contributions are welcome!
 4. Push to the Branch (`git push origin feature/AmazingFeature`)
 5. Open a Pull Request
 
+### Running the tests
+
+The project builds with JDK 21. Please make sure the tests pass before opening a pull request:
+
+```bash
+./gradlew check            # JVM unit tests and lint for the library and the demo app (no device needed)
+./gradlew connectedCheck   # instrumented tests on a connected device or emulator (API 26+)
+./gradlew checkAll         # both of the above
+```
+
+The instrumented tests grant the "display over other apps" and notification permissions to their own package through the shell, so the device needs no manual setup. They show and hide real overlays, so keep the device unlocked while they run.
+
+For quick runs of the library alone, use `./gradlew :jetoverlay:testDebugUnitTest` (JVM tests, a few seconds) and `./gradlew :jetoverlay:connectedDebugAndroidTest` (device tests).
+
 ## 🤝 Support & Community
 
 Join the conversation! We want to hear from you.
