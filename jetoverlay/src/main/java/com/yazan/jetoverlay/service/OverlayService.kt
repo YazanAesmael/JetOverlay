@@ -24,6 +24,7 @@ import com.yazan.jetoverlay.api.OverlaySdk
 import com.yazan.jetoverlay.internal.DismissFeedback
 import com.yazan.jetoverlay.internal.DismissGeometry
 import com.yazan.jetoverlay.internal.DismissTargetView
+import com.yazan.jetoverlay.internal.OverlayRegistry
 import com.yazan.jetoverlay.internal.OverlayViewWrapper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -97,16 +98,9 @@ class OverlayService : Service() {
     }
 
     private fun synchronizeViews(requestedOverlays: Map<String, OverlaySdk.ActiveOverlay>) {
-        val currentIds = activeViews.keys.toSet()
-        val requestedIds = requestedOverlays.keys
-
-        (currentIds - requestedIds).forEach { removeOverlay(it) }
-
-        (requestedIds - currentIds).forEach { id ->
-            requestedOverlays[id]?.let { overlayData ->
-                addOverlay(id, overlayData)
-            }
-        }
+        val diff = OverlayRegistry.diff(activeViews.keys.toSet(), requestedOverlays)
+        diff.removed.forEach { removeOverlay(it) }
+        diff.added.forEach { (id, overlayData) -> addOverlay(id, overlayData) }
     }
 
     private fun addOverlay(id: String, data: OverlaySdk.ActiveOverlay) {
