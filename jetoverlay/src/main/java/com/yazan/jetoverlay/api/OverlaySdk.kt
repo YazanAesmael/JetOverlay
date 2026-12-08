@@ -3,7 +3,11 @@
 package com.yazan.jetoverlay.api
 
 import android.content.Context
-import android.content.Intent
+import androidx.annotation.VisibleForTesting
+import com.yazan.jetoverlay.internal.AndroidLogger
+import com.yazan.jetoverlay.internal.AndroidOverlayPlatform
+import com.yazan.jetoverlay.internal.OverlayLogger
+import com.yazan.jetoverlay.internal.OverlayPlatform
 import com.yazan.jetoverlay.internal.OverlayRegistry
 import com.yazan.jetoverlay.service.OverlayService
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +35,12 @@ object OverlaySdk {
     internal var dismissConfig: OverlayDismissConfig = OverlayDismissConfig()
 
     private val registry = OverlayRegistry<ActiveOverlay>()
+
+    /** Android calls that decide whether an overlay can appear; replaced in tests. */
+    internal var platform: OverlayPlatform = AndroidOverlayPlatform
+
+    /** Where the library writes diagnostics; replaced in tests. */
+    internal var logger: OverlayLogger = AndroidLogger
 
     private val _activeOverlays = MutableStateFlow<Map<String, ActiveOverlay>>(emptyMap())
 
@@ -129,8 +139,17 @@ object OverlaySdk {
     fun isOverlayActive(id: String): Boolean = _activeOverlays.value.containsKey(id)
 
     private fun startService(context: Context) {
-        val intent = Intent(context, OverlayService::class.java)
-        // Since minSdk is 26, startForegroundService is always available.
-        context.startForegroundService(intent)
+        platform.startOverlayService(context)
+    }
+
+    /** Puts the SDK back to its uninitialised state so tests do not depend on each other. */
+    @VisibleForTesting
+    internal fun resetForTesting() {
+        contentFactory = null
+        notificationConfig = OverlayNotificationConfig()
+        dismissConfig = OverlayDismissConfig()
+        _activeOverlays.value = emptyMap()
+        platform = AndroidOverlayPlatform
+        logger = AndroidLogger
     }
 }

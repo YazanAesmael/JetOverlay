@@ -5,9 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
-import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
 import android.view.View
@@ -87,7 +85,7 @@ class OverlayService : Service() {
             windowManager.addView(dismissView, params)
             dismissView?.resume()
         } catch (e: Exception) {
-            e.printStackTrace()
+            OverlaySdk.logger.warn("Could not add the dismiss target window", e)
         }
     }
 
@@ -193,7 +191,7 @@ class OverlayService : Service() {
             viewWrapper.resume()
             activeViews[id] = viewWrapper
         } catch (e: Exception) {
-            e.printStackTrace()
+            OverlaySdk.logger.error("Could not add the window for overlay '$id'", e)
         }
     }
 
@@ -235,7 +233,7 @@ class OverlayService : Service() {
                 view.destroy()
                 windowManager.removeView(view)
             } catch (e: Exception) {
-                e.printStackTrace()
+                OverlaySdk.logger.warn("Could not remove the window for overlay '$id'", e)
             }
         }
         if (activeViews.isEmpty()) {
@@ -254,7 +252,7 @@ class OverlayService : Service() {
                 it.destroy()
                 windowManager.removeView(it)
             } catch (e: Exception) {
-                e.printStackTrace()
+                OverlaySdk.logger.warn("Could not remove the dismiss target window", e)
             }
         }
     }
@@ -281,13 +279,9 @@ class OverlayService : Service() {
             .build()
 
         try {
-            if (Build.VERSION.SDK_INT >= 34) {
-                startForeground(101, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-            } else {
-                startForeground(101, notification)
-            }
+            OverlaySdk.platform.startForeground(this, 101, notification)
         } catch (e: Exception) {
-            e.printStackTrace()
+            OverlaySdk.logger.error("Could not move the overlay service to the foreground", e)
         }
     }
 
