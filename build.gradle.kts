@@ -36,3 +36,12 @@ plugins {
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.android.library) apply false
 }
+
+// One command for every test: `./gradlew checkAll`.
+// `check` runs the JVM unit tests and lint of each module and needs no device.
+// `connectedCheck` runs the instrumented tests on the connected device or emulator (API 26+).
+tasks.register("checkAll") {
+    group = "verification"
+    description = "Runs unit tests, lint and instrumented tests (needs a device) for the library and the demo app."
+    dependsOn(":jetoverlay:check", ":app:check", ":jetoverlay:connectedCheck", ":app:connectedCheck")
+}

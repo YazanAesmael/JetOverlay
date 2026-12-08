@@ -4,6 +4,7 @@ package com.yazan.jetoverlay.api
 
 import android.content.Context
 import android.content.Intent
+import com.yazan.jetoverlay.internal.OverlayRegistry
 import com.yazan.jetoverlay.service.OverlayService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,8 @@ object OverlaySdk {
     internal var notificationConfig: OverlayNotificationConfig = OverlayNotificationConfig()
 
     internal var dismissConfig: OverlayDismissConfig = OverlayDismissConfig()
+
+    private val registry = OverlayRegistry<ActiveOverlay>()
 
     private val _activeOverlays = MutableStateFlow<Map<String, ActiveOverlay>>(emptyMap())
 
@@ -97,7 +100,7 @@ object OverlaySdk {
      */
     fun show(context: Context, config: OverlayConfig, payload: Any? = null) {
         _activeOverlays.update { current ->
-            current + (config.id to ActiveOverlay(config, payload))
+            registry.show(current, config.id, ActiveOverlay(config, payload)).state
         }
         startService(context)
     }
@@ -112,7 +115,7 @@ object OverlaySdk {
      */
     fun hide(id: String) {
         _activeOverlays.update { current ->
-            current - id
+            registry.hide(current, id).state
         }
     }
 

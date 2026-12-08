@@ -14,6 +14,12 @@ android {
         minSdk = 26
         // The library version is inherited from the root project.version configuration
         consumerProguardFiles("consumer-rules.pro")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    testOptions {
+        // The instrumented tests run in a test APK; give it the same target SDK as a current app.
+        targetSdk = 36
     }
 
     buildTypes {
@@ -81,6 +87,7 @@ dependencies {
     implementation(libs.androidx.savedstate.ktx)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.test.runner)
 }
