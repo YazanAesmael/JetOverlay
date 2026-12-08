@@ -1,5 +1,6 @@
 package com.yazan.jetoverlay
 
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -8,9 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import com.yazan.jetoverlay.api.OverlayNotificationConfig
-import com.yazan.jetoverlay.api.OverlaySdk
 import com.yazan.jetoverlay.ui.theme.JetoverlayTheme
 
 class MainActivity : ComponentActivity() {
@@ -18,14 +16,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Initialize the SDK
-        OverlaySdk.initialize(
-            notificationConfig = OverlayNotificationConfig(),
-            factory = { modifier, id, payload ->
-                val color = (payload as? Long)?.let { Color(it.toULong()) } ?: Color.Gray
-                OverlayShapeContent(modifier = modifier, id = id, color = color)
-            }
-        )
+        // Initialize the SDK. A debug build launched with `--ez skip_init true` (after a force-stop) skips it, to
+        // check that show() then fails at the call site.
+        val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val skipInit = debuggable && intent.getBooleanExtra("skip_init", false)
+        if (!skipInit || DemoOverlays.initialized) {
+            DemoOverlays.initialize()
+        }
 
         setContent {
             JetoverlayTheme {
