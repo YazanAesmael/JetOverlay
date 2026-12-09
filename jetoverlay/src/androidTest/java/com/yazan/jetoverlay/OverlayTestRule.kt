@@ -27,8 +27,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.yazan.jetoverlay.api.OverlayDismissConfig
 import com.yazan.jetoverlay.api.OverlayPositionConfig
 import com.yazan.jetoverlay.api.OverlaySdk
-import com.yazan.jetoverlay.internal.AndroidLogger
-import com.yazan.jetoverlay.internal.OverlayLogger
+import com.yazan.jetoverlay.api.AndroidLogger
+import com.yazan.jetoverlay.api.OverlayLogger
 import com.yazan.jetoverlay.service.OverlayService
 import org.junit.rules.ExternalResource
 import java.util.concurrent.ConcurrentHashMap
