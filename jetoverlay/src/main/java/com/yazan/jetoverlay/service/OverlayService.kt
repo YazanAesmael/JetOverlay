@@ -471,9 +471,12 @@ class OverlayService : Service() {
         // origin and make sure it is still where the position config allows.
         viewWrapper.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             val resized = right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop
-            if (resized && windows[id] === window) {
-                measureOrigin(window)
-                keepInPlace(window)
+            // Moving a window from inside its own layout pass is not reliably applied; do it right after.
+            if (resized) mainHandler.post {
+                if (windows[id] === window) {
+                    measureOrigin(window)
+                    keepInPlace(window)
+                }
             }
         }
 
