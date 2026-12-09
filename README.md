@@ -138,11 +138,16 @@ OverlaySdk.initialize(
         iconColor = Color.White,            // Icon tint
         backgroundColor = Color(0x80000000),// Normal background (semi-transparent black)
         activeBackgroundColor = Color.Red,  // Background when hovering (ready to delete)
-        size = 60.dp                        // Size of the target circle (default: 60.dp)
+        size = 60.dp,                       // Size of the target circle (default: 60.dp)
+        catchRadius = 88.dp,                // A drop closer than this to the target's centre dismisses
+        feedbackRadius = 150.dp,            // Closer than this, the overlay shrinks and fades as a warning
+        bottomMargin = 40.dp                // Gap between the target and the navigation bar
     )
 )
 
 ```
+
+All distances are in dp, so the target is just as easy to hit on every screen and in landscape. The drop is measured against where the target is actually drawn.
 
 ### 2. Notifications
 
@@ -172,7 +177,7 @@ OverlaySdk.show(
     payload = VideoData(url = "..."), // Pass data to your Composable
     config = OverlayConfig(
         id = "video_player",          // Unique ID; showing the same ID again updates its payload
-        initialX = 50,        // Pixels from the left edge
+        initialX = 50,        // Pixels from the left edge of the overlay area
         initialY = 50,        // Pixels from the top of the overlay area (below the status bar)
         width = 200.dp,       // Optional: fixed window size in dp (omit to fit the content)
         height = 120.dp
@@ -180,6 +185,25 @@ OverlaySdk.show(
 )
 
 ```
+
+An `initialX` or `initialY` that would put the overlay off screen is corrected (see below), so `initialX = Int.MAX_VALUE` docks it to the right edge.
+
+### 4. Position and Rotation
+
+Overlays are kept inside the screen's safe area: clear of the status bar, the navigation bar and display cutouts. You choose how strictly, and what happens when the screen rotates or changes size (foldables, display size changes).
+
+```kotlin
+OverlaySdk.initialize(
+    // ...
+    positionConfig = OverlayPositionConfig(
+        keepOnScreen = true,  // Overlays stay fully on screen; one dropped partly off screen slides back
+        onRotation = OverlayRotationBehavior.KEEP_RELATIVE_POSITION // Or RESET_TO_INITIAL
+    )
+)
+
+```
+
+With `keepOnScreen = false`, an overlay may rest partly off screen, but at least 48 dp of it always stays on screen so it can be grabbed again. `KEEP_RELATIVE_POSITION` keeps each overlay in the same relative place after a rotation: one docked to the right edge stays docked to it. `RESET_TO_INITIAL` moves each overlay back to its `initialX` and `initialY`.
 
 ---
 
@@ -203,7 +227,7 @@ The project builds with JDK 21. Please make sure the tests pass before opening a
 ./gradlew checkAll         # both of the above
 ```
 
-The instrumented tests grant the "display over other apps" and notification permissions to their own package through the shell, so the device needs no manual setup. They show and hide real overlays, so keep the device unlocked while they run.
+The instrumented tests grant the "display over other apps" and notification permissions to their own package through the shell, so the device needs no manual setup. They show and hide real overlays and inject touches, so keep the device unlocked and leave it alone while they run. One test turns the screen to landscape and back; it restores the device's own rotation settings when it ends.
 
 For quick runs of the library alone, use `./gradlew :jetoverlay:testDebugUnitTest` (JVM tests, a few seconds) and `./gradlew :jetoverlay:connectedDebugAndroidTest` (device tests).
 
