@@ -1,6 +1,11 @@
 package com.yazan.jetoverlay
 
+import android.app.Activity
+import android.content.Intent
 import android.graphics.Color as AndroidColor
+import android.hardware.display.DisplayManager
+import android.view.Display
+import android.view.Surface
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -55,6 +60,54 @@ class OverlayFeaturesTest {
         }
         val rest = OverlaySdk.getPosition("dock")!!
         overlays.waitUntil("Moved at rest") { OverlayEvent.Moved("dock", rest.x, rest.y) in overlays.events }
+    }
+
+    /** Docking only in portrait: in landscape the overlay is fully on screen; back in portrait it docks again. */
+    @Test
+    fun withoutLandscapeDockingTheOverlayComesOutInLandscape() = rule.with(
+        positionConfig = OverlayPositionConfig(docking = OverlayDockConfig(peek = 48.dp, inLandscape = false)),
+    ) {
+        val accelerometer = overlays.shell("settings get system accelerometer_rotation").trim()
+        val userRotation = overlays.shell("settings get system user_rotation").trim()
+        // A launcher in front would keep the screen in portrait.
+        val activity: Activity = overlays.instrumentation.startActivitySync(
+            Intent(overlays.context, RotatableTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        try {
+            overlays.shell("settings put system accelerometer_rotation 0")
+            setRotation(Surface.ROTATION_0)
+            overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "portrait", initialX = 0, initialY = 600)) }
+            val window = overlays.waitForWindow("portrait")
+            overlays.waitUntil("peeking in portrait") {
+                overlays.rectOnScreen(window).let { it.left < overlays.safeArea().left && it.right - overlays.safeArea().left == px(48) }
+            }
+
+            setRotation(Surface.ROTATION_90)
+            overlays.waitUntil("fully on screen in landscape") {
+                overlays.safeArea().let { safe -> safe.width() > safe.height() && safe.contains(overlays.rectOnScreen(window)) }
+            }
+
+            setRotation(Surface.ROTATION_0)
+            overlays.waitUntil("peeking again in portrait") {
+                overlays.rectOnScreen(window).let { it.right - overlays.safeArea().left == px(48) }
+            }
+        } finally {
+            restore("user_rotation", userRotation)
+            restore("accelerometer_rotation", accelerometer)
+            overlays.onMain { activity.finish() }
+        }
+    }
+
+    private fun setRotation(rotation: Int) {
+        overlays.shell("settings put system user_rotation $rotation")
+        val display = overlays.context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        overlays.waitUntil("display rotation $rotation", 10_000) { display.rotation == rotation }
+        Thread.sleep(600)
+    }
+
+    private fun restore(name: String, value: String) {
+        if (value == "null" || value.isEmpty()) overlays.shell("settings delete system $name")
+        else overlays.shell("settings put system $name $value")
     }
 
     @Test
