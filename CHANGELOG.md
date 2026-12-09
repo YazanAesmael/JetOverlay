@@ -11,11 +11,18 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - Instrumented smoke tests that show and hide real overlays on a device, for the library and the demo app.
 - `./gradlew checkAll` runs every test (unit tests and lint, then the instrumented tests on a connected device).
 - `jitpack.yml` pins JitPack to JDK 21, the JDK the project is built with.
+- `OverlayPositionConfig`, passed to `OverlaySdk.initialize(positionConfig = ...)`: `keepOnScreen` (default `true`) keeps overlays inside the screen's safe area, and `onRotation` chooses between keeping each overlay's relative place (default) and moving it back to its initial position when the screen rotates or changes size.
+- `OverlayDismissConfig.catchRadius`, `feedbackRadius` and `bottomMargin`, in dp, to tune the drag-to-dismiss target.
 
 ### Changed
 - **Behaviour change: `OverlayConfig.width` and `height` are now real dp.** They used to be applied as pixels, so `200.dp` gave a 200 px window (about 76 dp on a 420 dpi phone). Windows with a fixed size now come out larger on most phones; if you tuned the numbers to the old behaviour, divide them by the screen density (for example `76.dp` instead of `200.dp` on a 420 dpi device).
 - The overlay service is no longer restarted by Android after the app's process dies. Overlays live in memory and could not be restored anyway; the restarted service only left an empty notification.
 - A dragged overlay now stays exactly under the finger. It used to fall behind by the touch slop and by up to a pixel per move.
+- **Behaviour change: the drag-to-dismiss zone is now defined in dp** (a drop within 88 dp of the target's centre dismisses; the overlay starts to shrink within 150 dp). It used to be 350 px from a point 150 px above the bottom of the screen, which was too large on low-density screens and in landscape.
+- **Behaviour change: overlays stay on screen.** An overlay shown at a position off screen is moved inside the safe area (clear of the system bars and cutouts), and one dropped partly off screen slides back. Set `OverlayPositionConfig(keepOnScreen = false)` to allow resting partly off screen; at least 48 dp then stays visible. While being dragged an overlay may hang over an edge, by the same 48 dp rule. The windows keep `FLAG_LAYOUT_NO_LIMITS`, so dragging over an edge is unchanged.
+- When the screen rotates or changes size, each overlay keeps its relative place (an overlay docked to an edge stays docked) and stays on screen, instead of keeping its pixel position and possibly ending up off screen. A drag in progress continues from the overlay's new place.
+- The dismiss target sits 40 dp above the navigation bar, centred on the screen, in every orientation.
+- Overlay windows are added with a window context for overlays on Android 11+, so their size and density follow the display.
 - Library diagnostics go to Logcat under the tag `JetOverlay` instead of `printStackTrace()`.
 - Internal refactor: the drag-to-dismiss maths and the active-overlay bookkeeping moved out of `OverlayService` into small classes so they can be tested.
 
@@ -28,4 +35,6 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - If the app's manifest lacks what the foreground service needs (for example the `FOREGROUND_SERVICE_SPECIAL_USE` permission was removed), `show()` logs the problem and shows nothing, instead of the app being ended by Android a few seconds later.
 - `show()` before `initialize()` now throws `IllegalStateException` at the call site instead of crashing later inside the service.
 - With `dragEnabled = false`, touching an overlay no longer shows the dismiss target, and taps reach the content.
+- Dropping an overlay on the dismiss target now dismisses it where the target is drawn. The drop used to be compared with a point about 240 px below the visible target on a typical phone (the overlay's window coordinates were compared with screen coordinates), so it often missed.
+- Overlay windows now set `FLAG_NOT_TOUCH_MODAL`, so touches outside an overlay always reach the app below.
 - KDoc now matches the behaviour (the service stops after the last overlay is hidden; `initialize()` may be called again; the default dismiss icon is an X; the default notification icon).

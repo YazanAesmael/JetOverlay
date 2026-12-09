@@ -38,6 +38,8 @@ object OverlaySdk {
 
     internal var dismissConfig: OverlayDismissConfig = OverlayDismissConfig()
 
+    internal var positionConfig: OverlayPositionConfig = OverlayPositionConfig()
+
     private val registry = OverlayRegistry<ActiveOverlay>()
 
     /** Android calls that decide whether an overlay can appear; replaced in tests. */
@@ -77,22 +79,35 @@ object OverlaySdk {
      * Initializes the JetOverlay SDK.
      *
      * Call this once, for example in `Application.onCreate()`, before calling [show]. It sets the notification
-     * shown while overlays are on screen, the dismiss behaviour, and the content factory that renders overlays.
-     * Calling it again replaces these settings; windows that are already on screen keep the factory and drag
-     * setting they were created with.
+     * shown while overlays are on screen, the dismiss behaviour, where overlays may go on screen, and the content
+     * factory that renders overlays. Calling it again replaces these settings; windows that are already on screen
+     * keep the factory and drag setting they were created with.
      *
      * @param notificationConfig Configuration for the required foreground service notification.
      * @param dismissConfig Dragging and the drag-to-dismiss target.
+     * @param positionConfig Keeping overlays on screen, and what happens to them when the screen rotates.
      * @param factory Renders your overlays. It receives a `Modifier`, the overlay `id` and its current `payload`.
      */
     fun initialize(
         notificationConfig: OverlayNotificationConfig = OverlayNotificationConfig(),
         dismissConfig: OverlayDismissConfig = OverlayDismissConfig(),
+        positionConfig: OverlayPositionConfig = OverlayPositionConfig(),
         factory: OverlayContentFactory
     ) {
         this.notificationConfig = notificationConfig
         this.dismissConfig = dismissConfig
+        this.positionConfig = positionConfig
         this.contentFactory = factory
+    }
+
+    /** The signature of 1.2.x, kept so code compiled against it keeps working. */
+    @Deprecated("Kept for binary compatibility with 1.2.x.", level = DeprecationLevel.HIDDEN)
+    fun initialize(
+        notificationConfig: OverlayNotificationConfig = OverlayNotificationConfig(),
+        dismissConfig: OverlayDismissConfig = OverlayDismissConfig(),
+        factory: OverlayContentFactory
+    ) {
+        initialize(notificationConfig, dismissConfig, OverlayPositionConfig(), factory)
     }
 
     /**
@@ -237,6 +252,7 @@ object OverlaySdk {
         contentFactory = null
         notificationConfig = OverlayNotificationConfig()
         dismissConfig = OverlayDismissConfig()
+        positionConfig = OverlayPositionConfig()
         _activeOverlays.value = emptyMap()
         platform = AndroidOverlayPlatform
         logger = AndroidLogger

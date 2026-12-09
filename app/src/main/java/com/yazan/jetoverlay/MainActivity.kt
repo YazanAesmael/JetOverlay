@@ -2,6 +2,8 @@ package com.yazan.jetoverlay
 
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -9,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
+import com.yazan.jetoverlay.api.OverlayConfig
+import com.yazan.jetoverlay.api.OverlaySdk
 import com.yazan.jetoverlay.ui.theme.JetoverlayTheme
 
 class MainActivity : ComponentActivity() {
@@ -24,6 +28,20 @@ class MainActivity : ComponentActivity() {
             DemoOverlays.initialize()
         }
 
+        // A debug build launched with `--ei show_after_ms 5000` shows an orange overlay after that delay, so
+        // show() can be checked while the app is in the background (press Home before the delay runs out).
+        val showAfterMs = if (debuggable) intent.getIntExtra("show_after_ms", -1) else -1
+        if (showAfterMs >= 0) {
+            val appContext = applicationContext
+            Handler(Looper.getMainLooper()).postDelayed({
+                OverlaySdk.show(
+                    context = appContext,
+                    config = OverlayConfig(id = BACKGROUND_CHECK_ID, initialX = 100, initialY = 400),
+                    payload = options.first { it.id == "badge_orange" }.color.value.toLong()
+                )
+            }, showAfterMs.toLong())
+        }
+
         setContent {
             JetoverlayTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
@@ -33,5 +51,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private companion object {
+        const val BACKGROUND_CHECK_ID = "background_check"
     }
 }
