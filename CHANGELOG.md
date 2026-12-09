@@ -19,6 +19,10 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - `OverlaySdk.show(context, config) { content }` shows an overlay with its own content, without a factory. `initialize()` can be called without a factory.
 - `OverlayLogger` and `OverlaySdk.logger`, to send the library's log messages elsewhere.
 - `OverlayNotificationConfig.contentIntent`, what tapping the notification opens.
+- Edge docking: `OverlayPositionConfig(docking = OverlayDockConfig(peek, margin, inLandscape, overshoot))`.
+- A magnetic dismiss target (`OverlayDismissConfig.magnetRadius` and `magnetStrength`), a colour for when an overlay is near it (`nearBackgroundColor`), and haptic feedback (`haptics`).
+- `OverlayLimitConfig`, passed to `initialize(limitConfig = ...)`: at most `maxOverlays` at once, refusing new ones with `OverlayFailureReason.LIMIT_REACHED` or replacing the oldest.
+- `OverlayPositionConfig.rememberPositions` saves each overlay's position on the device, and `OverlaySdk.clearSavedPositions(context, id)` forgets them.
 - The public API is recorded in `jetoverlay/api/jetoverlay.api` and checked by `./gradlew check`; the library is built in Kotlin's explicit API mode.
 
 ### Changed
@@ -29,6 +33,8 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - **Behaviour change: overlays stay on screen.** An overlay shown at a position off screen is moved inside the safe area (clear of the system bars and cutouts), and one dropped partly off screen slides back. Set `OverlayPositionConfig(keepOnScreen = false)` to allow resting partly off screen; at least 48 dp then stays visible. While being dragged an overlay may hang over an edge, by the same 48 dp rule. The windows keep `FLAG_LAYOUT_NO_LIMITS`, so dragging over an edge is unchanged.
 - When the screen rotates or changes size, each overlay keeps its relative place (an overlay docked to an edge stays docked) and stays on screen, instead of keeping its pixel position and possibly ending up off screen. A drag in progress continues from the overlay's new place.
 - The dismiss target sits 40 dp above the navigation bar, centred on the screen, in every orientation.
+- Draggable overlays are excluded from the system's edge gestures (Android 10+), so an overlay at a screen edge can be dragged instead of starting a back swipe.
+- An animation of an overlay's position stops when the overlay is removed or the service stops.
 - Overlay windows are added with a window context for overlays on Android 11+, so their size and density follow the display.
 - Library diagnostics go to Logcat under the tag `JetOverlay` instead of `printStackTrace()`.
 - Internal refactor: the drag-to-dismiss maths and the active-overlay bookkeeping moved out of `OverlayService` into small classes so they can be tested.

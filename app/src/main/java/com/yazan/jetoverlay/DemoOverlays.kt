@@ -16,11 +16,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yazan.jetoverlay.api.OverlayDismissConfig
+import com.yazan.jetoverlay.api.OverlayDockConfig
+import com.yazan.jetoverlay.api.OverlayLimitBehavior
+import com.yazan.jetoverlay.api.OverlayLimitConfig
 import com.yazan.jetoverlay.api.OverlayNotificationConfig
+import com.yazan.jetoverlay.api.OverlayPositionConfig
 import com.yazan.jetoverlay.api.OverlaySdk
 
+/** The optional features the demo's switches turn on (all off by default, as in the library). */
+data class DemoFeatures(
+    val docking: Boolean = false,
+    val magnet: Boolean = false,
+    val haptics: Boolean = false,
+    val rememberPositions: Boolean = false,
+    val limitThree: Boolean = false,
+)
+
 /**
- * The demo's SDK setup. It lives here so the drag switch in the panel can initialise the SDK again.
+ * The demo's SDK setup. It lives here so the switches in the panel can initialise the SDK again.
  */
 object DemoOverlays {
 
@@ -33,14 +46,34 @@ object DemoOverlays {
     var dragEnabled by mutableStateOf(true)
         private set
 
+    /** The optional features, as last passed to [initialize]. */
+    var features by mutableStateOf(DemoFeatures())
+        private set
+
     /** False only when a debug launch skipped [initialize] (see [MainActivity]). */
     var initialized by mutableStateOf(false)
         private set
 
-    fun initialize(dragEnabled: Boolean = this.dragEnabled) {
+    fun initialize(dragEnabled: Boolean = this.dragEnabled, features: DemoFeatures = this.features) {
         OverlaySdk.initialize(
             notificationConfig = OverlayNotificationConfig(),
-            dismissConfig = OverlayDismissConfig(dragEnabled = dragEnabled),
+            dismissConfig = OverlayDismissConfig(
+                dragEnabled = dragEnabled,
+                // Magnet: pulled in from 150 dp, and the target turns amber once an overlay is near it.
+                magnetRadius = if (features.magnet) 150.dp else 0.dp,
+                magnetStrength = 0.6f,
+                nearBackgroundColor = if (features.magnet) Color(0xFFFFA000) else Color.Unspecified,
+                haptics = features.haptics,
+            ),
+            positionConfig = OverlayPositionConfig(
+                docking = if (features.docking) OverlayDockConfig(peek = 48.dp) else null,
+                rememberPositions = features.rememberPositions,
+            ),
+            limitConfig = if (features.limitThree) {
+                OverlayLimitConfig(maxOverlays = 3, whenFull = OverlayLimitBehavior.REPLACE_OLDEST)
+            } else {
+                OverlayLimitConfig()
+            },
             factory = { modifier, id, payload ->
                 if (id == FIXED_CARD_ID) {
                     FixedCardContent(modifier = modifier, id = id)
@@ -51,6 +84,7 @@ object DemoOverlays {
             }
         )
         this.dragEnabled = dragEnabled
+        this.features = features
         initialized = true
     }
 }

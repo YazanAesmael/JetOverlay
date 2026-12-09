@@ -216,6 +216,9 @@ fun OverlayControlPanel(modifier: Modifier = Modifier) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         DemoApiChecks(activeOverlays = activeOverlays)
                     }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        DemoFeatureSwitches()
+                    }
                 }
             }
         }
