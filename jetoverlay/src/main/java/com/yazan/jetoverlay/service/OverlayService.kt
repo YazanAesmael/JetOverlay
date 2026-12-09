@@ -264,7 +264,8 @@ class OverlayService : Service() {
         if (!OverlaySdk.dismissConfig.deleteEnabled || !OverlaySdk.dismissConfig.dragEnabled) return
 
         // INVISIBLE rather than GONE: the window keeps its size and place, so its position on screen is known
-        // before the first drag. It never takes touches.
+        // before the first drag. While hidden it is also not touchable, so it never takes a touch meant for the
+        // app below (see setDismissTargetShown).
         val view = DismissTargetView(display.context).apply { visibility = View.INVISIBLE }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -319,8 +320,25 @@ class OverlayService : Service() {
         )
     }
 
+    /**
+     * Shows or hides the dismiss target. A hidden target is also made not touchable. The flag is cleared while it
+     * is shown, because Android 12+ draws an overlay window that lets touches through at no more than 80 % opacity,
+     * and the target should look exactly as configured. The drag's own touches belong to the overlay window, so the
+     * shown target does not interrupt them.
+     */
     private fun setDismissTargetShown(shown: Boolean) {
-        dismissView?.visibility = if (shown) View.VISIBLE else View.INVISIBLE
+        val view = dismissView ?: return
+        val params = dismissParams ?: return
+        view.visibility = if (shown) View.VISIBLE else View.INVISIBLE
+        val flags = if (shown) params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        else params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        if (flags == params.flags) return
+        params.flags = flags
+        try {
+            windowManager.updateViewLayout(view, params)
+        } catch (e: Exception) {
+            OverlaySdk.logger.warn("Could not update the dismiss target window", e)
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------

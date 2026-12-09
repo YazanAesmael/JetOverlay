@@ -37,5 +37,4 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - With `dragEnabled = false`, touching an overlay no longer shows the dismiss target, and taps reach the content.
 - Dropping an overlay on the dismiss target now dismisses it where the target is drawn. The drop used to be compared with a point about 240 px below the visible target on a typical phone (the overlay's window coordinates were compared with screen coordinates), so it often missed.
 - Overlay windows now set `FLAG_NOT_TOUCH_MODAL`, so touches outside an overlay always reach the app below.
-- The dismiss target's window no longer takes touches.
 - KDoc now matches the behaviour (the service stops after the last overlay is hidden; `initialize()` may be called again; the default dismiss icon is an X; the default notification icon).
