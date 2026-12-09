@@ -140,15 +140,15 @@ class OverlayGeometryTest {
             assertDockedBottomRight(window, "portrait")
 
             setRotation(Surface.ROTATION_90)
-            overlays.waitUntil("overlay re-placed in landscape", 5_000) { isDockedBottomRight(window) }
+            waitDockedBottomRight(window, "landscape")
             assertDockedBottomRight(window, "landscape")
 
             // Several turns in a row: no drift, no jump.
             repeat(2) {
                 setRotation(Surface.ROTATION_0)
-                overlays.waitUntil("overlay re-placed in portrait", 5_000) { isDockedBottomRight(window) }
+                waitDockedBottomRight(window, "portrait")
                 setRotation(Surface.ROTATION_90)
-                overlays.waitUntil("overlay re-placed in landscape", 5_000) { isDockedBottomRight(window) }
+                waitDockedBottomRight(window, "landscape")
             }
             overlays.onMain { OverlaySdk.hide("corner") }
             overlays.waitUntil("window removed") { !overlays.isAttached(window) }
@@ -180,6 +180,20 @@ class OverlayGeometryTest {
         overlays.waitUntil("window removed ($where)") { !overlays.isAttached(window) }
         overlays.waitUntil("dismiss target hidden ($where)") { !overlays.dismissTargetVisible() }
         overlays.waitUntil("service stopped ($where)") { !overlays.isServiceRunning() }
+    }
+
+    private fun waitDockedBottomRight(window: android.view.View, where: String) {
+        try {
+            overlays.waitUntil("overlay re-placed in $where", 5_000) { isDockedBottomRight(window) }
+        } catch (e: AssertionError) {
+            val params = overlays.windowParams(window)
+            throw AssertionError(
+                "$where: overlay ${overlays.rectOnScreen(window)} params (${params.x}, ${params.y}) " +
+                    "safe ${overlays.safeArea()} moves ${overlays.events.filterIsInstance<com.yazan.jetoverlay.api.OverlayEvent.Moved>().takeLast(4)} " +
+                    "log ${overlays.logged.filter { "DIAG" in it }.takeLast(6)}",
+                e,
+            )
+        }
     }
 
     private fun isDockedBottomRight(window: android.view.View): Boolean {

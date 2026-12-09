@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.core.view.doOnPreDraw
 import com.yazan.jetoverlay.R
 import com.yazan.jetoverlay.api.OverlayDockConfig
 import com.yazan.jetoverlay.api.OverlayRotationBehavior
@@ -93,6 +92,24 @@ public class OverlayService : Service() {
     private var stopped = false
     private var stopCheckPosted = false
     private var displayChangePosted = false
+
+    /**
+     * Until this time (uptime millis) the display is settling after a change: windows may still report where they
+     * were before it, so the window origin is not measured. See [onDisplayChanged].
+     */
+    private var displaySettlesAt = 0L
+
+    /** Measures the origin and re-places the windows once the display has settled after a change. */
+    private val afterDisplaySettled = Runnable {
+        if (stopped) return@Runnable
+        // A late change (for example insets that arrive after the rotation) that no callback reported.
+        if (display.geometry() != geometry) {
+            onDisplayChanged()
+            return@Runnable
+        }
+        windows.values.firstOrNull { !it.isMoving }?.let { measureOrigin(it) }
+        windows.values.forEach { keepInPlace(it) }
+    }
 
     // The single "Trash Can" view shared by all overlays
     private var dismissView: DismissTargetView? = null
@@ -177,6 +194,7 @@ public class OverlayService : Service() {
     /** Measures where window coordinate (0, 0) is on screen, from a window that is not moving. */
     private fun measureOrigin(window: OverlayWindow) {
         if (window.isMoving || !window.view.isAttachedToWindow || window.view.width == 0) return
+        if (SystemClock.uptimeMillis() < displaySettlesAt) return
         val location = IntArray(2)
         window.view.getLocationOnScreen(location)
         measuredOrigin = PixelPosition(location[0] - window.params.x, location[1] - window.params.y)
@@ -321,11 +339,12 @@ public class OverlayService : Service() {
         }
         updateDismissTargetPosition()
 
-        // Once the windows are laid out in the new orientation, measure the real origin and correct the estimate.
-        windows.values.firstOrNull { !it.isMoving }?.view?.doOnPreDraw {
-            windows.values.firstOrNull { !it.isMoving }?.let { measureOrigin(it) }
-            windows.values.forEach { keepInPlace(it) }
-        }
+        // Right after a change, a window can still report where it was before it (a rotation is often followed by
+        // an inset change a moment later), so a measurement now could be stale. Keep the estimate until the display
+        // has settled, then measure the real origin, check for a change no callback reported, and correct.
+        displaySettlesAt = SystemClock.uptimeMillis() + DISPLAY_SETTLE_MS
+        mainHandler.removeCallbacks(afterDisplaySettled)
+        mainHandler.postDelayed(afterDisplaySettled, DISPLAY_SETTLE_MS)
     }
 
     // ---------------------------------------------------------------------------------------------------------
@@ -954,5 +973,8 @@ public class OverlayService : Service() {
 
         /** Moved events while an overlay is dragged or sliding: at most one per this many milliseconds. */
         private const val MOVED_THROTTLE_MS = 100L
+
+        /** How long after a display change windows may still report their old place. */
+        private const val DISPLAY_SETTLE_MS = 300L
     }
 }
