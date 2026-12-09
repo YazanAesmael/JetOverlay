@@ -18,7 +18,7 @@ import androidx.annotation.DrawableRes
  * @property channelId The unique ID for the notification channel. Defaults to "overlay_service_channel".
  * @property channelName The user-visible name of the channel in System Settings. Defaults to "Overlay Service".
  */
-data class OverlayNotificationConfig(
+public data class OverlayNotificationConfig(
     val title: String = "Overlay Active",
     val message: String = "Tap to manage active overlays",
     @DrawableRes val iconResId: Int? = null,

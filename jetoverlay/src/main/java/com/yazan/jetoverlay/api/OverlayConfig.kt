@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.Dp
  * The initial position only places a new window: showing an id that is already on screen keeps its current
  * position (the user may have dragged it) but applies a new width or height.
  */
-data class OverlayConfig(
+public data class OverlayConfig(
     val id: String,
     val initialX: Int = 0,
     val initialY: Int = 0,
@@ -39,7 +39,7 @@ data class OverlayConfig(
  * that will be rendered inside the floating window. Content is composed once per window and recomposes when the
  * overlay's payload changes.
  */
-fun interface OverlayContentFactory {
+public fun interface OverlayContentFactory {
     /**
      * Composable content for the overlay.
      *
@@ -50,7 +50,7 @@ fun interface OverlayContentFactory {
      * recomposes when it changes.
      */
     @Composable
-    fun Content(
+    public fun Content(
         modifier: Modifier,
         id: String,
         payload: Any?,

@@ -66,7 +66,7 @@ import kotlinx.coroutines.flow.onEach
  * measured from a laid-out overlay window, so what the user sees and what counts as a drop always agree. Overlays
  * are kept inside the display's safe area (see [com.yazan.jetoverlay.api.OverlayPositionConfig]).
  */
-class OverlayService : Service() {
+public class OverlayService : Service() {
 
     private val display by lazy { OverlayDisplay(this) }
     private val windowManager: WindowManager get() = display.windowManager

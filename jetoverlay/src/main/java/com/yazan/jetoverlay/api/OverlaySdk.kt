@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.update
  *
  * Call these methods from the main thread.
  */
-object OverlaySdk {
+public object OverlaySdk {
 
     private var contentFactory: OverlayContentFactory? = null
 
@@ -62,7 +62,7 @@ object OverlaySdk {
      * a control panel UI. An overlay that cannot be shown (for example because the overlay permission is
      * missing) is removed from this map again, and the reason is logged under the tag `JetOverlay`.
      */
-    val activeOverlays: StateFlow<Map<String, ActiveOverlay>> = _activeOverlays.asStateFlow()
+    public val activeOverlays: StateFlow<Map<String, ActiveOverlay>> = _activeOverlays.asStateFlow()
 
     /**
      * Represents the immutable state of a currently active overlay.
@@ -70,7 +70,7 @@ object OverlaySdk {
      * @property config The configuration used to start this overlay (ID, initial position, etc.).
      * @property payload Optional arbitrary data passed during [show], useful for passing specific state to your Composable factory.
      */
-    data class ActiveOverlay(
+    public data class ActiveOverlay(
         val config: OverlayConfig,
         val payload: Any?
     )
@@ -88,7 +88,7 @@ object OverlaySdk {
      * @param positionConfig Keeping overlays on screen, and what happens to them when the screen rotates.
      * @param factory Renders your overlays. It receives a `Modifier`, the overlay `id` and its current `payload`.
      */
-    fun initialize(
+    public fun initialize(
         notificationConfig: OverlayNotificationConfig = OverlayNotificationConfig(),
         dismissConfig: OverlayDismissConfig = OverlayDismissConfig(),
         positionConfig: OverlayPositionConfig = OverlayPositionConfig(),
@@ -102,7 +102,7 @@ object OverlaySdk {
 
     /** The signature of 1.2.x, kept so code compiled against it keeps working. */
     @Deprecated("Kept for binary compatibility with 1.2.x.", level = DeprecationLevel.HIDDEN)
-    fun initialize(
+    public fun initialize(
         notificationConfig: OverlayNotificationConfig = OverlayNotificationConfig(),
         dismissConfig: OverlayDismissConfig = OverlayDismissConfig(),
         factory: OverlayContentFactory
@@ -138,7 +138,7 @@ object OverlaySdk {
      * @param payload Optional data to pass to your [OverlayContentFactory]. Defaults to null.
      * @throws IllegalStateException if [initialize] has not been called.
      */
-    fun show(context: Context, config: OverlayConfig, payload: Any? = null) {
+    public fun show(context: Context, config: OverlayConfig, payload: Any? = null) {
         checkNotNull(contentFactory) { NOT_INITIALIZED_MESSAGE }
         val id = config.id
         // A new window needs the permission; an overlay that is already showing only gets a new payload.
@@ -168,7 +168,7 @@ object OverlaySdk {
      * @param payload The new payload for your [OverlayContentFactory].
      * @return `true` if the overlay was active and is updated, `false` if no overlay with this id is active.
      */
-    fun update(id: String, payload: Any?): Boolean {
+    public fun update(id: String, payload: Any?): Boolean {
         var found = false
         _activeOverlays.update { current ->
             val transition = registry.update(current, id) { it.copy(payload = payload) }
@@ -186,7 +186,7 @@ object OverlaySdk {
      *
      * @param id The unique identifier of the overlay to remove.
      */
-    fun hide(id: String) {
+    public fun hide(id: String) {
         _activeOverlays.update { current ->
             registry.hide(current, id).state
         }
@@ -201,7 +201,7 @@ object OverlaySdk {
      * @param id The unique identifier to check.
      * @return `true` if the overlay is in [activeOverlays], `false` otherwise.
      */
-    fun isOverlayActive(id: String): Boolean = _activeOverlays.value.containsKey(id)
+    public fun isOverlayActive(id: String): Boolean = _activeOverlays.value.containsKey(id)
 
     private fun startService(context: Context, id: String, entry: ActiveOverlay) {
         try {

@@ -14,6 +14,7 @@ appcompat = "1.7.1"
 material = "1.13.0"
 savedstate = "1.4.0"     # Needed for Overlay wrapper
 lifecycleVm = "2.10.0"    # Needed for Overlay wrapper
+binaryCompatibilityValidator = "0.18.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -48,3 +49,4 @@ material = { group = "com.google.android.material", name = "material", version.r
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 android-library = { id = "com.android.library", version.ref = "agp" }
+binary-compatibility-validator = { id = "org.jetbrains.kotlinx.binary-compatibility-validator", version.ref = "binaryCompatibilityValidator" }
