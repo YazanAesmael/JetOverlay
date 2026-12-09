@@ -31,7 +31,12 @@ import androidx.compose.ui.unit.dp
 import com.yazan.jetoverlay.api.OverlayConfig
 import com.yazan.jetoverlay.api.OverlayEvent
 import com.yazan.jetoverlay.api.OverlaySdk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The id of the overlay shown with inline content. */
 const val INLINE_CLOCK_ID = "inline_clock"
@@ -43,13 +48,7 @@ const val INLINE_CLOCK_ID = "inline_clock"
 @Composable
 fun DemoApiChecks(activeOverlays: Map<String, OverlaySdk.ActiveOverlay>) {
     val context = LocalContext.current
-    val events = remember { mutableStateListOf<String>() }
-    LaunchedEffect(Unit) {
-        OverlaySdk.events.collect { event ->
-            events.add(0, event.describe())
-            while (events.size > 8) events.removeAt(events.lastIndex)
-        }
-    }
+    val events = DemoEventLog.lines
     // The overlay the move buttons act on: the first shape that is on screen.
     val target = activeOverlays.keys.sorted().firstOrNull()
 
@@ -90,6 +89,25 @@ fun DemoApiChecks(activeOverlays: Map<String, OverlaySdk.ActiveOverlay>) {
             if (events.isEmpty()) Text("none yet", style = MaterialTheme.typography.bodySmall)
             events.forEach { line ->
                 Text(line, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+            }
+        }
+    }
+}
+
+/**
+ * The latest [OverlaySdk.events], newest first. It collects for the whole process, from [start], so no event is
+ * missed while the log is scrolled out of view or the app is in the background.
+ */
+object DemoEventLog {
+    val lines = mutableStateListOf<String>()
+    private var job: Job? = null
+
+    fun start() {
+        if (job != null) return
+        job = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            OverlaySdk.events.collect { event ->
+                lines.add(0, event.describe())
+                while (lines.size > 8) lines.removeAt(lines.lastIndex)
             }
         }
     }
