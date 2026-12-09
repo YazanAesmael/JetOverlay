@@ -1,5 +1,7 @@
 package com.yazan.jetoverlay
 
+import android.app.Activity
+import android.content.Intent
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -123,6 +125,10 @@ class OverlayGeometryTest {
     fun rotationKeepsOverlaysOnScreenAndTheTargetReachable() {
         val accelerometer = overlays.shell("settings get system accelerometer_rotation").trim()
         val userRotation = overlays.shell("settings get system user_rotation").trim()
+        // A launcher in front would keep the screen in portrait.
+        val activity: Activity = overlays.instrumentation.startActivitySync(
+            Intent(overlays.context, RotatableTestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
         try {
             overlays.shell("settings put system accelerometer_rotation 0")
             setRotation(Surface.ROTATION_0)
@@ -152,6 +158,7 @@ class OverlayGeometryTest {
         } finally {
             restore("user_rotation", userRotation)
             restore("accelerometer_rotation", accelerometer)
+            overlays.onMain { activity.finish() }
         }
     }
 

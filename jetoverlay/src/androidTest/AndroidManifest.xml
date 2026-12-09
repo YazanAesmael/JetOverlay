@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Brought to the front by tests that rotate the screen: it allows every orientation, unlike most launchers. -->
+        <activity
+            android:name="com.yazan.jetoverlay.RotatableTestActivity"
+            android:exported="false"
+            android:screenOrientation="fullUser" />
+    </application>
+
+</manifest>
