@@ -13,6 +13,7 @@
 * **Lifecycle Aware:** Automatically handles `ViewModelStore` and `LifecycleOwner` for your overlays, preventing memory leaks.
 * **Drag-to-Dismiss:** Built-in "Trash Can" target to easily close overlays by dragging them to the bottom.
 * **Customizable:** Control notification channels, dismiss targets, and overlay configuration with a simple API.
+* **Observable:** Events for overlays shown, moved, dismissed by the user or failing, and control from code with `moveTo` and `hideAll`.
 * **Manifest Ready:** The library declares `SYSTEM_ALERT_WINDOW`, the foreground service and `POST_NOTIFICATIONS`. Your app still has to ask the user to grant them (Quick Start shows how).
 * **Android 14 Ready:** Compliant with the latest Foreground Service policies.
 
@@ -89,28 +90,20 @@ fun MyOverlayContent(modifier: Modifier, id: String, payload: Any?) {
 
 ### 2. Request Permissions & Show Overlay
 
-JetOverlay does not request permissions for you. Before showing an overlay, your app must be allowed to **display over other apps** (`SYSTEM_ALERT_WINDOW`). Without it, `show()` does not add the overlay: it never appears in `OverlaySdk.activeOverlays`, and the reason is logged under the tag `JetOverlay`. On Android 13+ you should also request `POST_NOTIFICATIONS`, so the foreground service notification is visible.
-
-Call `show()` while your app is in the foreground. From Android 12, apps may not start a foreground service from the background; JetOverlay then logs the refusal and shows nothing instead of crashing. Calling `show()` before `initialize()` throws an `IllegalStateException`.
+JetOverlay does not request permissions for you. Before showing an overlay, your app must be allowed to **display over other apps** (`SYSTEM_ALERT_WINDOW`). `OverlaySdk.canShow(context)` tells you whether `show()` can display an overlay right now, and `OverlaySdk.permissionIntent(context)` opens the settings screen where the user grants it.
 
 ```kotlin
 val context = LocalContext.current
 
 Button(onClick = {
-    if (Settings.canDrawOverlays(context)) {
-        // Permission granted, show the overlay
+    if (OverlaySdk.canShow(context)) {
         OverlaySdk.show(
             context = context,
             config = OverlayConfig(id = "chat_head_1", initialX = 100, initialY = 200)
         )
     } else {
-        // Send the user to the "Display over other apps" settings screen
-        context.startActivity(
-            Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                "package:${context.packageName}".toUri()
-            )
-        )
+        // Send the user to the "Display over other apps" screen; check canShow() again when they come back
+        context.startActivity(OverlaySdk.permissionIntent(context))
     }
 }) {
     Text("Show Overlay")
@@ -118,7 +111,35 @@ Button(onClick = {
 
 ```
 
-To give an overlay that is on screen new data, call `OverlaySdk.update("chat_head_1", newPayload)` (or `show()` again with the same id); your content recomposes in the same window. To remove an overlay, call `OverlaySdk.hide("chat_head_1")`. When the last overlay is hidden, the service and its notification go away. The [`app`](app) module contains a complete working example, including the notification permission flow.
+On Android 13+ also ask for `POST_NOTIFICATIONS`, so the notification that keeps the overlays alive is visible. Overlays work without it, but the user then cannot see the notification or its **Stop** action:
+
+```kotlin
+val notificationPermission = rememberLauncherForActivityResult(
+    ActivityResultContracts.RequestPermission()
+) { granted -> /* overlays work either way */ }
+
+if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+}
+```
+
+Call `show()` while your app is in the foreground. From Android 12, apps may not start a foreground service from the background; JetOverlay then reports the refusal (see [Events](#5-events)) and shows nothing instead of crashing.
+
+To give an overlay that is on screen new data, call `OverlaySdk.update("chat_head_1", newPayload)` (or `show()` again with the same id); your content recomposes in the same window. To remove an overlay, call `OverlaySdk.hide("chat_head_1")`, or `OverlaySdk.hideAll()` to remove every overlay. When the last overlay is hidden, the service and its notification go away. The [`app`](app) module contains a complete working example, including the notification permission flow.
+
+### 3. Inline content (no factory)
+
+If your overlays have little in common, pass each one's content to `show()` directly instead of branching on the id in one factory. The content can keep and observe its own state:
+
+```kotlin
+OverlaySdk.show(context, OverlayConfig(id = "timer", initialX = 40, initialY = 300)) {
+    var seconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(1_000); seconds++ } }
+    Text("$seconds s")
+}
+```
+
+Inline content needs no `initialize()` call (call `initialize()` without a factory to change the notification or dismiss settings). Showing the same id again replaces the content; `update()` does not apply to it. The content lives only in memory: if Android ends your app's process, the overlay is gone, like every overlay.
 
 ---
 
@@ -151,7 +172,7 @@ All distances are in dp, so the target is just as easy to hit on every screen an
 
 ### 2. Notifications
 
-Android requires a persistent notification for foreground services. It is shown while at least one overlay is on screen, and its **Stop** action hides every overlay. You can customize the text and channel details. To translate the Stop label, override the string resource `jetoverlay_notification_stop` in your app.
+Android requires a persistent notification for foreground services. It is shown while at least one overlay is on screen, and its **Stop** action hides every overlay. Tapping the notification opens your app; pass `contentIntent` to open something else. You can customize the text and channel details. To translate the Stop label, override the string resource `jetoverlay_notification_stop` in your app.
 
 ```kotlin
 OverlaySdk.initialize(
@@ -160,7 +181,8 @@ OverlaySdk.initialize(
         channelName = "Active Floating Widgets",
         title = "Widget Active",
         message = "Drag to move, drag to bottom to close",
-        iconResId = R.drawable.ic_my_logo // Small icon; without it the system info icon is used
+        iconResId = R.drawable.ic_my_logo, // Small icon; without it the system info icon is used
+        contentIntent = myPendingIntent     // What a tap opens; null (the default) opens your app's launch activity
     ),
     // ...
 )
@@ -205,6 +227,46 @@ OverlaySdk.initialize(
 
 With `keepOnScreen = false`, an overlay may rest partly off screen, but at least 48 dp of it always stays on screen so it can be grabbed again. `KEEP_RELATIVE_POSITION` keeps each overlay in the same relative place after a rotation: one docked to the right edge stays docked to it. `RESET_TO_INITIAL` moves each overlay back to its `initialX` and `initialY`.
 
+Overlays can also be moved from code. `moveTo` uses the same coordinates as `initialX` and `initialY`, and keeps the overlay on screen as configured above:
+
+```kotlin
+OverlaySdk.moveTo("chat_head_1", x = 0, y = 0, animated = true) // false if the overlay is not active
+val position = OverlaySdk.getPosition("chat_head_1")            // OverlayPosition(x, y), or null
+```
+
+### 5. Events
+
+`OverlaySdk.events` tells you what happens to your overlays. Collect it before calling `show()`; events are not replayed.
+
+```kotlin
+lifecycleScope.launch {
+    OverlaySdk.events.collect { event ->
+        when (event) {
+            is OverlayEvent.Shown -> { }                       // The window is on screen
+            is OverlayEvent.Failed -> showError(event.reason)  // Nothing was shown; event.message says why
+            is OverlayEvent.Dismissed -> if (event.byUser) { } // Dropped on the trash can, or the notification's Stop
+            is OverlayEvent.Moved -> savePosition(event.id, event.x, event.y)
+        }
+    }
+}
+```
+
+`Failed.reason` is one of `PERMISSION_MISSING`, `SERVICE_START_NOT_ALLOWED` (called from the background on Android 12+), `SERVICE_START_FAILED` and `WINDOW_ADD_FAILED`. `Moved` is sent at most about ten times a second during a drag, and once when the overlay comes to rest. `Dismissed.byUser` is `false` for `hide()`, `hideAll()` and when the system stops the service.
+
+**Errors:** a mistake in your code, such as `show()` with a payload before `initialize()` was given a factory, throws `IllegalStateException` where you call it. A failure at run time never throws: the overlay is not added to `activeOverlays`, `OverlayEvent.Failed` is sent, and the reason is logged.
+
+### 6. Logging
+
+The library logs to Logcat under the tag `JetOverlay`. To send its messages elsewhere, set your own logger; the messages never contain your payloads.
+
+```kotlin
+OverlaySdk.logger = object : OverlayLogger {
+    override fun debug(message: String) = Timber.d(message)
+    override fun warn(message: String, throwable: Throwable?) = Timber.w(throwable, message)
+    override fun error(message: String, throwable: Throwable?) = Timber.e(throwable, message)
+}
+```
+
 ---
 
 ## 🧑🏻‍💻 Contributing
@@ -228,6 +290,8 @@ The project builds with JDK 21. Please make sure the tests pass before opening a
 ```
 
 The instrumented tests grant the "display over other apps" and notification permissions to their own package through the shell, so the device needs no manual setup. They show and hide real overlays and inject touches, so keep the device unlocked and leave it alone while they run. One test turns the screen to landscape and back; it restores the device's own rotation settings when it ends.
+
+The library's public API is recorded in [`jetoverlay/api/jetoverlay.api`](jetoverlay/api/jetoverlay.api), and `check` fails if it changes. If you changed the API on purpose, run `./gradlew :jetoverlay:apiDump` and commit the new file with your change.
 
 For quick runs of the library alone, use `./gradlew :jetoverlay:testDebugUnitTest` (JVM tests, a few seconds) and `./gradlew :jetoverlay:connectedDebugAndroidTest` (device tests).
 
