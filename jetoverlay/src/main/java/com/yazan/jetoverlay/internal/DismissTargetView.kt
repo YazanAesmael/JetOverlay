@@ -25,19 +25,19 @@ import com.yazan.jetoverlay.api.OverlaySdk
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * An internal view that renders the "Trash Can" dismissal target.
- * It listens to a flow [_isHovering] to trigger animations (scale up/color change)
- * when the user drags an overlay over it.
+ * An internal view that renders the "Trash Can" dismissal target. It follows how close the dragged overlay is
+ * ([setProximity]): over the target it grows and takes the active colour; near it, the near colour if one is set.
  */
 internal class DismissTargetView(context: Context) : OverlayViewWrapper(context) {
 
-    private val _isHovering = MutableStateFlow(false)
+    private val proximity = MutableStateFlow(DismissProximity.NONE)
 
     init {
-        val config = OverlaySdk.dismissConfig
-
         setContent {
-            val isHovering by _isHovering.collectAsStateWithLifecycle()
+            val current by proximity.collectAsStateWithLifecycle()
+            // Read on every change, so a new initialize() applies to the colours without a new window.
+            val config = OverlaySdk.dismissConfig
+            val isHovering = current == DismissProximity.OVER
 
             // 1. Animation State
             val scale by animateFloatAsState(
@@ -47,7 +47,7 @@ internal class DismissTargetView(context: Context) : OverlayViewWrapper(context)
             )
 
             val backgroundColor by animateColorAsState(
-                targetValue = if (isHovering) config.activeBackgroundColor else config.backgroundColor,
+                targetValue = dismissTargetColor(current, config.backgroundColor, config.nearBackgroundColor, config.activeBackgroundColor),
                 animationSpec = tween(300),
                 label = "color"
             )
@@ -76,7 +76,7 @@ internal class DismissTargetView(context: Context) : OverlayViewWrapper(context)
         }
     }
 
-    fun setHovering(hovering: Boolean) {
-        _isHovering.value = hovering
+    fun setProximity(value: DismissProximity) {
+        proximity.value = value
     }
 }

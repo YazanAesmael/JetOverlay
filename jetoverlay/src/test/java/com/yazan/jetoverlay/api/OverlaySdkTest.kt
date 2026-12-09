@@ -436,6 +436,63 @@ class OverlaySdkTest {
         assertTrue(OverlaySdk.logger === OverlayLogger.Default)
     }
 
+    // ---------------------------------------------------------------------------------------------------------
+    // Limit
+    // ---------------------------------------------------------------------------------------------------------
+
+    @Test
+    fun overTheLimitANewOverlayIsRefusedWithLimitReached() {
+        OverlaySdk.initialize(limitConfig = OverlayLimitConfig(maxOverlays = 2), factory = { _, _, _ -> })
+        OverlaySdk.show(context, OverlayConfig(id = "a"))
+        OverlaySdk.show(context, OverlayConfig(id = "b"))
+
+        val events = eventsDuring {
+            OverlaySdk.show(context, OverlayConfig(id = "c"))
+            OverlaySdk.show(context, OverlayConfig(id = "a"), payload = "again") // already showing: not a new one
+        }
+
+        assertEquals(listOf("a", "b"), OverlaySdk.activeOverlays.value.keys.toList())
+        assertEquals("again", OverlaySdk.activeOverlays.value.getValue("a").payload)
+        val failed = events.single() as OverlayEvent.Failed
+        assertEquals("c", failed.id)
+        assertEquals(OverlayFailureReason.LIMIT_REACHED, failed.reason)
+        assertTrue(failed.message, "2" in failed.message)
+    }
+
+    @Test
+    fun replaceOldestMakesRoomAndReportsTheOneThatWent() {
+        OverlaySdk.initialize(
+            limitConfig = OverlayLimitConfig(maxOverlays = 2, whenFull = OverlayLimitBehavior.REPLACE_OLDEST),
+            factory = { _, _, _ -> },
+        )
+        OverlaySdk.show(context, OverlayConfig(id = "a"))
+        OverlaySdk.show(context, OverlayConfig(id = "b"))
+        OverlaySdk.moveTo("a", 1, 1)
+
+        val events = eventsDuring { OverlaySdk.show(context, OverlayConfig(id = "c")) }
+
+        assertEquals(listOf("b", "c"), OverlaySdk.activeOverlays.value.keys.toList())
+        assertEquals(listOf(OverlayEvent.Dismissed("a", byUser = false)), events)
+        assertFalse(OverlaySdk.pendingPositions.containsKey("a"))
+    }
+
+    @Test
+    fun aSmallerLimitLeavesOverlaysOnScreenAndAppliesToTheNextShow() {
+        initialize()
+        listOf("a", "b", "c").forEach { OverlaySdk.show(context, OverlayConfig(id = it)) }
+
+        OverlaySdk.initialize(limitConfig = OverlayLimitConfig(maxOverlays = 1, whenFull = OverlayLimitBehavior.REPLACE_OLDEST))
+        assertEquals(3, OverlaySdk.activeOverlays.value.size)
+
+        OverlaySdk.show(context, OverlayConfig(id = "d")) { }
+        assertEquals(listOf("d"), OverlaySdk.activeOverlays.value.keys.toList())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun aLimitBelowOneIsAMistake() {
+        OverlayLimitConfig(maxOverlays = 0)
+    }
+
     private class FakeController : OverlayWindowController {
         val moves = mutableListOf<Triple<String, OverlayPosition, Boolean>>()
         private val positions = HashMap<String, OverlayPosition>()

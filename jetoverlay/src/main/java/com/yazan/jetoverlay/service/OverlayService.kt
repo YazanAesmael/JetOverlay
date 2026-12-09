@@ -9,16 +9,20 @@ import android.app.Service
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,10 +33,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.core.view.doOnPreDraw
 import com.yazan.jetoverlay.R
+import com.yazan.jetoverlay.api.OverlayDockConfig
 import com.yazan.jetoverlay.api.OverlayRotationBehavior
 import com.yazan.jetoverlay.api.OverlaySdk
 import com.yazan.jetoverlay.internal.DismissFeedback
 import com.yazan.jetoverlay.internal.DismissGeometry
+import com.yazan.jetoverlay.internal.DismissProximity
 import com.yazan.jetoverlay.internal.DismissTargetView
 import com.yazan.jetoverlay.internal.DragTracker
 import com.yazan.jetoverlay.internal.InlineContent
@@ -48,6 +54,8 @@ import com.yazan.jetoverlay.internal.PixelArea
 import com.yazan.jetoverlay.internal.PixelPoint
 import com.yazan.jetoverlay.internal.PixelPosition
 import com.yazan.jetoverlay.internal.PositionClamp
+import com.yazan.jetoverlay.internal.PositionStore
+import com.yazan.jetoverlay.internal.SavedPosition
 import com.yazan.jetoverlay.internal.ScreenGeometry
 import com.yazan.jetoverlay.internal.WindowSizing
 import com.yazan.jetoverlay.internal.checkMainThread
@@ -90,8 +98,12 @@ public class OverlayService : Service() {
     private var dismissView: DismissTargetView? = null
     private var dismissParams: WindowManager.LayoutParams? = null
 
-    // Track whether the "Trash Can" is currently in a "Hovered" state
-    private var isDismissHovering = false
+    /** How close the dragged overlay is to the dismiss target. */
+    private var dismissProximity = DismissProximity.NONE
+    private val isDismissHovering: Boolean get() = dismissProximity == DismissProximity.OVER
+
+    /** Positions saved for OverlayPositionConfig.rememberPositions. */
+    private val positionStore by lazy { PositionStore(this) }
 
     /** The overlay being dragged, if any. */
     private var draggingId: String? = null
@@ -181,11 +193,31 @@ public class OverlayService : Service() {
     private fun keepInPlace(window: OverlayWindow) {
         if (window.isMoving || stopped) return
         val (width, height) = sizeOf(window)
-        val target = OverlayPlacement.constrain(
-            window.params.x, window.params.y, width, height, windowArea(),
-            OverlaySdk.positionConfig.keepOnScreen, minGrabbable,
+        moveTo(window, restingPosition(window.params.x, window.params.y, width, height))
+    }
+
+    /** The docking config, while docking applies: it may be turned off in landscape. */
+    private fun activeDock(): OverlayDockConfig? {
+        val dock = OverlaySdk.positionConfig.docking ?: return null
+        val landscape = geometry.screen.width > geometry.screen.height
+        return dock.takeIf { it.inLandscape || !landscape }
+    }
+
+    /**
+     * Where a window of this size that is not being dragged may be, given that it is asked to be at ([x], [y]):
+     * docked to the nearer side edge when docking applies, otherwise kept on screen as the position config says.
+     */
+    private fun restingPosition(x: Int, y: Int, width: Int, height: Int): PixelPosition {
+        val config = OverlaySdk.positionConfig
+        val dock = activeDock()
+            ?: return OverlayPlacement.constrain(x, y, width, height, windowArea(), config.keepOnScreen, minGrabbable)
+        return OverlayPlacement.dock(
+            x, y, width, height, windowArea(),
+            peek = dock.peek?.value?.takeIf { it.isFinite() }?.let { geometry.px(it) },
+            margin = dock.margin.value.takeIf { it.isFinite() }?.let { geometry.px(it) } ?: 0,
+            keepOnScreen = config.keepOnScreen,
+            minVisible = minGrabbable,
         )
-        moveTo(window, target)
     }
 
     private fun moveTo(window: OverlayWindow, position: PixelPosition) {
@@ -213,6 +245,9 @@ public class OverlayService : Service() {
         window.lastReported = position
         window.lastReportedAt = now
         OverlaySdk.onMoved(window.id, position.x, position.y)
+        if (force && !window.isMoving && OverlaySdk.positionConfig.rememberPositions) {
+            positionStore.save(window.id, SavedPosition(position, windowArea()))
+        }
     }
 
     /** [OverlaySdk.moveTo] and [OverlaySdk.getPosition], for windows of this service. */
@@ -222,9 +257,7 @@ public class OverlayService : Service() {
             if (stopped) return false
             window.snapBack?.cancel()
             val (width, height) = sizeOf(window)
-            val target = OverlayPlacement.constrain(
-                x, y, width, height, windowArea(), OverlaySdk.positionConfig.keepOnScreen, minGrabbable,
-            )
+            val target = restingPosition(x, y, width, height)
             // A finger that is down keeps dragging from the window's new place.
             if (draggingId == id) window.reanchor = true
             if (animated) animateTo(window, target) else moveTo(window, target)
@@ -276,7 +309,7 @@ public class OverlayService : Service() {
                 OverlayRotationBehavior.RESET_TO_INITIAL ->
                     PixelPosition(window.entry.config.initialX, window.entry.config.initialY)
             }
-            val target = OverlayPlacement.constrain(wanted.x, wanted.y, width, height, newArea, config.keepOnScreen, minGrabbable)
+            val target = restingPosition(wanted.x, wanted.y, width, height)
             window.params.x = target.x
             window.params.y = target.y
             try {
@@ -432,11 +465,10 @@ public class OverlayService : Service() {
         // Place it where the position config allows. A window that sizes itself to its content has no size yet;
         // it is checked again once it is laid out.
         val (width, height) = sizeOf(window)
-        val wanted = OverlaySdk.pendingPositions.remove(id) ?: OverlayPosition(data.config.initialX, data.config.initialY)
-        val start = OverlayPlacement.constrain(
-            wanted.x, wanted.y, width, height, windowArea(),
-            OverlaySdk.positionConfig.keepOnScreen, minGrabbable,
-        )
+        val wanted = OverlaySdk.pendingPositions.remove(id)?.let { PixelPosition(it.x, it.y) }
+            ?: rememberedPosition(id, width, height)
+            ?: PixelPosition(data.config.initialX, data.config.initialY)
+        val start = restingPosition(wanted.x, wanted.y, width, height)
         params.x = start.x
         params.y = start.y
         window.lastReported = start
@@ -449,8 +481,10 @@ public class OverlayService : Service() {
             var scale by remember { mutableFloatStateOf(1f) }
             var alpha by remember { mutableFloatStateOf(1f) }
 
-            // Without dragging, the content gets every touch untouched.
-            val dragModifier = if (!dragEnabled) Modifier else Modifier.pointerInput(Unit) {
+            // Without dragging, the content gets every touch untouched. With it, the overlay is excluded from the
+            // system's edge gestures (Android 10+), so an overlay at or past an edge, such as a docked one, can be
+            // grabbed instead of starting a back swipe.
+            val dragModifier = if (!dragEnabled) Modifier else Modifier.systemGestureExclusion().pointerInput(Unit) {
                 var drag: DragTracker? = null
                 detectDragGestures(
                     onDragStart = {
@@ -462,6 +496,7 @@ public class OverlayService : Service() {
                         drag = DragTracker(params.x, params.y, viewWrapper.downRawX, viewWrapper.downRawY)
                         draggingId = id
                         setDismissTargetShown(true)
+                        haptic(viewWrapper, Haptic.DRAG_START)
                     },
                     onDragEnd = {
                         drag = null
@@ -469,16 +504,17 @@ public class OverlayService : Service() {
                         setDismissTargetShown(false)
 
                         if (isDismissHovering) {
+                            haptic(viewWrapper, Haptic.DISMISSED)
                             OverlaySdk.dismissByUser(id)
                         } else {
                             // Reset animation if not dismissed
                             scale = 1f
                             alpha = 1f
+                            haptic(viewWrapper, Haptic.DROPPED)
                             settleAfterDrop(window)
                         }
 
-                        isDismissHovering = false
-                        dismissView?.setHovering(false)
+                        setDismissProximity(DismissProximity.NONE)
                     },
                     onDragCancel = {
                         drag = null
@@ -486,8 +522,7 @@ public class OverlayService : Service() {
                         setDismissTargetShown(false)
                         scale = 1f
                         alpha = 1f
-                        isDismissHovering = false
-                        dismissView?.setHovering(false)
+                        setDismissProximity(DismissProximity.NONE)
                         settleAfterDrop(window)
                     }
                 ) { change, _ ->
@@ -501,10 +536,15 @@ public class OverlayService : Service() {
                     val (width, height) = sizeOf(window)
                     // While the finger is down the window may hang over an edge, but never out of reach.
                     val position = OverlayPlacement.keepGrabbable(wanted.x, wanted.y, width, height, windowArea(), minGrabbable)
-                    moveTo(window, position)
+                    moveTo(window, pullTowardTarget(position, width, height))
 
                     // Check collision and update the "Swallow" effects
                     val effects = checkDismissCollision(params.x, params.y, width, height)
+                    if (effects.proximity != dismissProximity) {
+                        if (effects.isOver) haptic(viewWrapper, Haptic.OVER_TARGET)
+                        else if (isDismissHovering) haptic(viewWrapper, Haptic.LEFT_TARGET)
+                        setDismissProximity(effects.proximity)
+                    }
                     scale = effects.scale
                     alpha = effects.alpha
                 }
@@ -559,6 +599,14 @@ public class OverlayService : Service() {
      */
     private fun settleAfterDrop(window: OverlayWindow) {
         if (stopped || windows[window.id] !== window) return
+        val dock = activeDock()
+        if (dock != null) {
+            val (width, height) = sizeOf(window)
+            val target = restingPosition(window.params.x, window.params.y, width, height)
+            if (target.x == window.params.x && target.y == window.params.y) reportMove(window, force = true)
+            else animateTo(window, target, overshoot = dock.overshoot)
+            return
+        }
         if (!OverlaySdk.positionConfig.keepOnScreen) {
             reportMove(window, force = true)
             return
@@ -572,17 +620,29 @@ public class OverlayService : Service() {
         animateTo(window, target)
     }
 
-    /** Slides [window] to [target], reporting where it comes to rest. */
-    private fun animateTo(window: OverlayWindow, target: PixelPosition) {
+    /**
+     * Slides [window] to [target], reporting where it comes to rest. With [overshoot] it slides a little past the
+     * target and settles back, as when docking. The animation is cancelled when the window is removed or the service
+     * stops, and never touches a window that is gone.
+     */
+    private fun animateTo(window: OverlayWindow, target: PixelPosition, overshoot: Boolean = false) {
         window.snapBack?.cancel()
         if (target.x == window.params.x && target.y == window.params.y) return
         val fromX = window.params.x
         val fromY = window.params.y
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = OverlayDefaults.SNAP_BACK_DURATION_MS
-            interpolator = DecelerateInterpolator()
+            if (overshoot) {
+                duration = OverlayDefaults.DOCK_DURATION_MS
+                interpolator = OvershootInterpolator(OverlayDefaults.DOCK_OVERSHOOT_TENSION)
+            } else {
+                duration = OverlayDefaults.SNAP_BACK_DURATION_MS
+                interpolator = DecelerateInterpolator()
+            }
             addUpdateListener { animation ->
-                if (windows[window.id] !== window) return@addUpdateListener
+                if (stopped || windows[window.id] !== window) {
+                    animation.cancel()
+                    return@addUpdateListener
+                }
                 val t = animation.animatedValue as Float
                 moveTo(
                     window,
@@ -633,7 +693,7 @@ public class OverlayService : Service() {
      * updates the target's hover state, and returns the "Swallow" effects (scale and alpha) for the overlay.
      */
     private fun checkDismissCollision(x: Int, y: Int, w: Int, h: Int): DismissFeedback {
-        val target = dismissView ?: return DismissFeedback.None
+        if (dismissView == null) return DismissFeedback.None
 
         val overlayCentre = OverlayPlacement.centreOnScreen(x, y, w, h, origin)
         val targetCentre = dismissTargetCentre()
@@ -645,14 +705,70 @@ public class OverlayService : Service() {
             targetCenterY = targetCentre.y
         )
 
-        // Trigger or reset the Trash Can animation
-        if (feedback.isOver != isDismissHovering) {
-            isDismissHovering = feedback.isOver
-            target.setHovering(feedback.isOver)
-        }
-
         return feedback
     }
+
+    /** Updates how close the dragged overlay is to the target, and the target's look with it. */
+    private fun setDismissProximity(proximity: DismissProximity) {
+        dismissProximity = proximity
+        dismissView?.setProximity(proximity)
+    }
+
+    /**
+     * With a magnet radius set, pulls a dragged window at [position] toward the dismiss target (see
+     * [OverlayPlacement.magnet]); it stays within reach of the finger's rules.
+     */
+    private fun pullTowardTarget(position: PixelPosition, width: Int, height: Int): PixelPosition {
+        val config = OverlaySdk.dismissConfig
+        val radius = config.magnetRadius.value.takeIf { it.isFinite() && it > 0f } ?: return position
+        if (dismissView == null) return position
+        val centre = OverlayPlacement.centreOnScreen(position.x, position.y, width, height, origin)
+        val pulled = OverlayPlacement.magnet(centre, dismissTargetCentre(), radius * geometry.density, config.magnetStrength)
+        if (pulled == centre) return position
+        return OverlayPlacement.keepGrabbable(
+            position.x + Math.round(pulled.x - centre.x),
+            position.y + Math.round(pulled.y - centre.y),
+            width, height, windowArea(), minGrabbable,
+        )
+    }
+
+    /**
+     * The position saved for [id] with OverlayPositionConfig.rememberPositions, mapped to the current screen if it
+     * was saved on a screen of another size or rotation; null when there is none or remembering is off.
+     */
+    private fun rememberedPosition(id: String, width: Int, height: Int): PixelPosition? {
+        if (!OverlaySdk.positionConfig.rememberPositions) return null
+        val saved = positionStore.load(id) ?: return null
+        val area = windowArea()
+        if (saved.area == area) return saved.position
+        return OverlayPlacement.proportional(saved.position.x, saved.position.y, width, height, saved.area, area)
+    }
+
+    /** Haptic feedback for drag moments, when OverlayDismissConfig.haptics is on. Devices without a vibrator ignore it. */
+    private fun haptic(view: View, moment: Haptic) {
+        if (!OverlaySdk.dismissConfig.haptics) return
+        val sdk = Build.VERSION.SDK_INT
+        val constant = when (moment) {
+            Haptic.DRAG_START ->
+                if (sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.DRAG_START
+                else HapticFeedbackConstants.LONG_PRESS
+            Haptic.OVER_TARGET ->
+                if (sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+                else HapticFeedbackConstants.VIRTUAL_KEY
+            Haptic.LEFT_TARGET ->
+                if (sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE
+                else return
+            Haptic.DROPPED ->
+                if (sdk >= Build.VERSION_CODES.R) HapticFeedbackConstants.GESTURE_END
+                else HapticFeedbackConstants.KEYBOARD_TAP
+            Haptic.DISMISSED ->
+                if (sdk >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
+                else HapticFeedbackConstants.LONG_PRESS
+        }
+        view.performHapticFeedback(constant)
+    }
+
+    private enum class Haptic { DRAG_START, OVER_TARGET, LEFT_TARGET, DROPPED, DISMISSED }
 
     private fun removeOverlay(id: String) {
         checkMainThread()
@@ -661,8 +777,7 @@ public class OverlayService : Service() {
         if (draggingId == id) {
             // Hidden while being dragged: the drag will never end, so put the dismiss target away now.
             draggingId = null
-            isDismissHovering = false
-            dismissView?.setHovering(false)
+            setDismissProximity(DismissProximity.NONE)
             setDismissTargetShown(false)
         }
         // Detach synchronously so the composition is disposed before the lifecycle and ViewModels are torn down.

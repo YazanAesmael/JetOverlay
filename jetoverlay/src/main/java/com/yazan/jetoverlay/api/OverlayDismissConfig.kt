@@ -23,6 +23,15 @@ import androidx.compose.ui.unit.dp
  * smaller than [catchRadius] is treated as [catchRadius].
  * @property bottomMargin Gap between the dismissal target and the bottom of the screen's safe area (above the
  * navigation bar).
+ * @property nearBackgroundColor The background circle color while the overlay is inside [feedbackRadius] but not yet
+ * over the target. [Color.Unspecified] (the default) keeps [backgroundColor] until the overlay is over the target.
+ * @property magnetRadius Closer than this to the target, the dragged overlay is pulled toward it, more strongly the
+ * closer it gets, so it is easier to drop on the target. `0.dp` (the default) turns the pull off.
+ * @property magnetStrength How strong the pull is, from 0 (none) to 1 (the overlay lands on the target's centre as
+ * the finger reaches it). Values outside 0 to 1 are clamped.
+ * @property haptics Whether the device gives haptic feedback when a drag starts, when the overlay comes over the
+ * target, and when it is dropped. Uses the system's touch feedback, so it follows the user's settings and needs no
+ * permission.
  */
 public data class OverlayDismissConfig(
     val deleteEnabled: Boolean = true,
@@ -35,6 +44,10 @@ public data class OverlayDismissConfig(
     val catchRadius: Dp = 88.dp,
     val feedbackRadius: Dp = 150.dp,
     val bottomMargin: Dp = 40.dp,
+    val nearBackgroundColor: Color = Color.Unspecified,
+    val magnetRadius: Dp = 0.dp,
+    val magnetStrength: Float = 0.5f,
+    val haptics: Boolean = false,
 ) {
     /** The constructor of 1.2.x, kept so code compiled against it keeps working. */
     @Deprecated("Kept for binary compatibility with 1.2.x.", level = DeprecationLevel.HIDDEN)

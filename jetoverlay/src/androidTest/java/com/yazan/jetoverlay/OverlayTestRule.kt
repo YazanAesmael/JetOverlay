@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yazan.jetoverlay.api.OverlayDismissConfig
 import com.yazan.jetoverlay.api.OverlayEvent
+import com.yazan.jetoverlay.api.OverlayLimitConfig
 import com.yazan.jetoverlay.api.OverlayNotificationConfig
 import com.yazan.jetoverlay.api.OverlayPositionConfig
 import com.yazan.jetoverlay.api.OverlaySdk
@@ -55,6 +56,7 @@ class OverlayTestRule(
     private val dismissConfig: OverlayDismissConfig = OverlayDismissConfig(),
     private val positionConfig: OverlayPositionConfig = OverlayPositionConfig(),
     private val notificationConfig: OverlayNotificationConfig = OverlayNotificationConfig(),
+    private val limitConfig: OverlayLimitConfig = OverlayLimitConfig(),
 ) : ExternalResource() {
 
     val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -92,7 +94,8 @@ class OverlayTestRule(
         eventScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scope ->
             scope.launch(start = CoroutineStart.UNDISPATCHED) { OverlaySdk.events.collect { events += it } }
         }
-        OverlaySdk.initialize(notificationConfig = notificationConfig, dismissConfig = dismissConfig, positionConfig = positionConfig, factory = { modifier, id, payload ->
+        OverlaySdk.clearSavedPositions(context)
+        OverlaySdk.initialize(notificationConfig = notificationConfig, dismissConfig = dismissConfig, positionConfig = positionConfig, limitConfig = limitConfig, factory = { modifier, id, payload ->
             val view = LocalView.current
             DisposableEffect(Unit) {
                 compositions.incrementAndGet()
@@ -122,6 +125,7 @@ class OverlayTestRule(
             waitUntil("leftover service stopped") { !isServiceRunning() }
         }
         eventScope?.cancel()
+        OverlaySdk.clearSavedPositions(context)
         OverlaySdk.resetForTesting()
     }
 

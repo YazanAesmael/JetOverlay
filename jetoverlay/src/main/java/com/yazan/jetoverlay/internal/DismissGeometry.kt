@@ -1,5 +1,7 @@
 package com.yazan.jetoverlay.internal
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import kotlin.math.hypot
 
 /**
@@ -99,3 +101,11 @@ internal class DismissGeometry(
         const val DEFAULT_MAX_ALPHA_REDUCTION = 0.7f
     }
 }
+
+/** The dismiss target's background for [proximity]: [near] only applies when it is specified. */
+internal fun dismissTargetColor(proximity: DismissProximity, normal: Color, near: Color, active: Color): Color =
+    when (proximity) {
+        DismissProximity.NONE -> normal
+        DismissProximity.NEAR -> if (near.isSpecified) near else normal
+        DismissProximity.OVER -> active
+    }

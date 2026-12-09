@@ -25,12 +25,16 @@ public abstract interface class com/yazan/jetoverlay/api/OverlayContentFactory {
 
 public final class com/yazan/jetoverlay/api/OverlayDismissConfig {
 	public static final field $stable I
-	public synthetic fun <init> (ZZLandroidx/compose/ui/graphics/vector/ImageVector;JJJFFFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (ZZLandroidx/compose/ui/graphics/vector/ImageVector;JJJFFFFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ZZLandroidx/compose/ui/graphics/vector/ImageVector;JJJFFFFJFFZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ZZLandroidx/compose/ui/graphics/vector/ImageVector;JJJFFFFJFFZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (ZZLandroidx/compose/ui/graphics/vector/ImageVector;JJJFILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (ZZLandroidx/compose/ui/graphics/vector/ImageVector;JJJFLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
 	public final fun component10-D9Ej5fM ()F
+	public final fun component11-0d7_KjU ()J
+	public final fun component12-D9Ej5fM ()F
+	public final fun component13 ()F
+	public final fun component14 ()Z
 	public final fun component2 ()Z
 	public final fun component3 ()Landroidx/compose/ui/graphics/vector/ImageVector;
 	public final fun component4-0d7_KjU ()J
@@ -39,8 +43,8 @@ public final class com/yazan/jetoverlay/api/OverlayDismissConfig {
 	public final fun component7-D9Ej5fM ()F
 	public final fun component8-D9Ej5fM ()F
 	public final fun component9-D9Ej5fM ()F
-	public final fun copy-XfOUniI (ZZLandroidx/compose/ui/graphics/vector/ImageVector;JJJFFFF)Lcom/yazan/jetoverlay/api/OverlayDismissConfig;
-	public static synthetic fun copy-XfOUniI$default (Lcom/yazan/jetoverlay/api/OverlayDismissConfig;ZZLandroidx/compose/ui/graphics/vector/ImageVector;JJJFFFFILjava/lang/Object;)Lcom/yazan/jetoverlay/api/OverlayDismissConfig;
+	public final fun copy-iZaC83E (ZZLandroidx/compose/ui/graphics/vector/ImageVector;JJJFFFFJFFZ)Lcom/yazan/jetoverlay/api/OverlayDismissConfig;
+	public static synthetic fun copy-iZaC83E$default (Lcom/yazan/jetoverlay/api/OverlayDismissConfig;ZZLandroidx/compose/ui/graphics/vector/ImageVector;JJJFFFFJFFZILjava/lang/Object;)Lcom/yazan/jetoverlay/api/OverlayDismissConfig;
 	public final synthetic fun copy-q7WkyFc (ZZLandroidx/compose/ui/graphics/vector/ImageVector;JJJF)Lcom/yazan/jetoverlay/api/OverlayDismissConfig;
 	public static synthetic fun copy-q7WkyFc$default (Lcom/yazan/jetoverlay/api/OverlayDismissConfig;ZZLandroidx/compose/ui/graphics/vector/ImageVector;JJJFILjava/lang/Object;)Lcom/yazan/jetoverlay/api/OverlayDismissConfig;
 	public fun equals (Ljava/lang/Object;)Z
@@ -51,9 +55,32 @@ public final class com/yazan/jetoverlay/api/OverlayDismissConfig {
 	public final fun getDeleteEnabled ()Z
 	public final fun getDragEnabled ()Z
 	public final fun getFeedbackRadius-D9Ej5fM ()F
+	public final fun getHaptics ()Z
 	public final fun getIcon ()Landroidx/compose/ui/graphics/vector/ImageVector;
 	public final fun getIconColor-0d7_KjU ()J
+	public final fun getMagnetRadius-D9Ej5fM ()F
+	public final fun getMagnetStrength ()F
+	public final fun getNearBackgroundColor-0d7_KjU ()J
 	public final fun getSize-D9Ej5fM ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/yazan/jetoverlay/api/OverlayDockConfig {
+	public static final field $stable I
+	public synthetic fun <init> (Landroidx/compose/ui/unit/Dp;FZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Landroidx/compose/ui/unit/Dp;FZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-lTKBWiU ()Landroidx/compose/ui/unit/Dp;
+	public final fun component2-D9Ej5fM ()F
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun copy-GqlX_hQ (Landroidx/compose/ui/unit/Dp;FZZ)Lcom/yazan/jetoverlay/api/OverlayDockConfig;
+	public static synthetic fun copy-GqlX_hQ$default (Lcom/yazan/jetoverlay/api/OverlayDockConfig;Landroidx/compose/ui/unit/Dp;FZZILjava/lang/Object;)Lcom/yazan/jetoverlay/api/OverlayDockConfig;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInLandscape ()Z
+	public final fun getMargin-D9Ej5fM ()F
+	public final fun getOvershoot ()Z
+	public final fun getPeek-lTKBWiU ()Landroidx/compose/ui/unit/Dp;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -121,6 +148,7 @@ public final class com/yazan/jetoverlay/api/OverlayEvent$Shown : com/yazan/jetov
 }
 
 public final class com/yazan/jetoverlay/api/OverlayFailureReason : java/lang/Enum {
+	public static final field LIMIT_REACHED Lcom/yazan/jetoverlay/api/OverlayFailureReason;
 	public static final field PERMISSION_MISSING Lcom/yazan/jetoverlay/api/OverlayFailureReason;
 	public static final field SERVICE_START_FAILED Lcom/yazan/jetoverlay/api/OverlayFailureReason;
 	public static final field SERVICE_START_NOT_ALLOWED Lcom/yazan/jetoverlay/api/OverlayFailureReason;
@@ -128,6 +156,30 @@ public final class com/yazan/jetoverlay/api/OverlayFailureReason : java/lang/Enu
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/yazan/jetoverlay/api/OverlayFailureReason;
 	public static fun values ()[Lcom/yazan/jetoverlay/api/OverlayFailureReason;
+}
+
+public final class com/yazan/jetoverlay/api/OverlayLimitBehavior : java/lang/Enum {
+	public static final field REJECT Lcom/yazan/jetoverlay/api/OverlayLimitBehavior;
+	public static final field REPLACE_OLDEST Lcom/yazan/jetoverlay/api/OverlayLimitBehavior;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/yazan/jetoverlay/api/OverlayLimitBehavior;
+	public static fun values ()[Lcom/yazan/jetoverlay/api/OverlayLimitBehavior;
+}
+
+public final class com/yazan/jetoverlay/api/OverlayLimitConfig {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (ILcom/yazan/jetoverlay/api/OverlayLimitBehavior;)V
+	public synthetic fun <init> (ILcom/yazan/jetoverlay/api/OverlayLimitBehavior;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Lcom/yazan/jetoverlay/api/OverlayLimitBehavior;
+	public final fun copy (ILcom/yazan/jetoverlay/api/OverlayLimitBehavior;)Lcom/yazan/jetoverlay/api/OverlayLimitConfig;
+	public static synthetic fun copy$default (Lcom/yazan/jetoverlay/api/OverlayLimitConfig;ILcom/yazan/jetoverlay/api/OverlayLimitBehavior;ILjava/lang/Object;)Lcom/yazan/jetoverlay/api/OverlayLimitConfig;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMaxOverlays ()I
+	public final fun getWhenFull ()Lcom/yazan/jetoverlay/api/OverlayLimitBehavior;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public abstract interface class com/yazan/jetoverlay/api/OverlayLogger {
@@ -193,15 +245,19 @@ public final class com/yazan/jetoverlay/api/OverlayPosition {
 public final class com/yazan/jetoverlay/api/OverlayPositionConfig {
 	public static final field $stable I
 	public fun <init> ()V
-	public fun <init> (ZLcom/yazan/jetoverlay/api/OverlayRotationBehavior;)V
-	public synthetic fun <init> (ZLcom/yazan/jetoverlay/api/OverlayRotationBehavior;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZLcom/yazan/jetoverlay/api/OverlayRotationBehavior;Lcom/yazan/jetoverlay/api/OverlayDockConfig;Z)V
+	public synthetic fun <init> (ZLcom/yazan/jetoverlay/api/OverlayRotationBehavior;Lcom/yazan/jetoverlay/api/OverlayDockConfig;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
 	public final fun component2 ()Lcom/yazan/jetoverlay/api/OverlayRotationBehavior;
-	public final fun copy (ZLcom/yazan/jetoverlay/api/OverlayRotationBehavior;)Lcom/yazan/jetoverlay/api/OverlayPositionConfig;
-	public static synthetic fun copy$default (Lcom/yazan/jetoverlay/api/OverlayPositionConfig;ZLcom/yazan/jetoverlay/api/OverlayRotationBehavior;ILjava/lang/Object;)Lcom/yazan/jetoverlay/api/OverlayPositionConfig;
+	public final fun component3 ()Lcom/yazan/jetoverlay/api/OverlayDockConfig;
+	public final fun component4 ()Z
+	public final fun copy (ZLcom/yazan/jetoverlay/api/OverlayRotationBehavior;Lcom/yazan/jetoverlay/api/OverlayDockConfig;Z)Lcom/yazan/jetoverlay/api/OverlayPositionConfig;
+	public static synthetic fun copy$default (Lcom/yazan/jetoverlay/api/OverlayPositionConfig;ZLcom/yazan/jetoverlay/api/OverlayRotationBehavior;Lcom/yazan/jetoverlay/api/OverlayDockConfig;ZILjava/lang/Object;)Lcom/yazan/jetoverlay/api/OverlayPositionConfig;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDocking ()Lcom/yazan/jetoverlay/api/OverlayDockConfig;
 	public final fun getKeepOnScreen ()Z
 	public final fun getOnRotation ()Lcom/yazan/jetoverlay/api/OverlayRotationBehavior;
+	public final fun getRememberPositions ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -218,6 +274,8 @@ public final class com/yazan/jetoverlay/api/OverlaySdk {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/yazan/jetoverlay/api/OverlaySdk;
 	public final fun canShow (Landroid/content/Context;)Z
+	public final fun clearSavedPositions (Landroid/content/Context;Ljava/lang/String;)V
+	public static synthetic fun clearSavedPositions$default (Lcom/yazan/jetoverlay/api/OverlaySdk;Landroid/content/Context;Ljava/lang/String;ILjava/lang/Object;)V
 	public final fun getActiveOverlays ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getEvents ()Lkotlinx/coroutines/flow/SharedFlow;
 	public final fun getLogger ()Lcom/yazan/jetoverlay/api/OverlayLogger;
@@ -225,11 +283,11 @@ public final class com/yazan/jetoverlay/api/OverlaySdk {
 	public final fun hide (Ljava/lang/String;)V
 	public final fun hideAll ()V
 	public final synthetic fun initialize (Lcom/yazan/jetoverlay/api/OverlayNotificationConfig;Lcom/yazan/jetoverlay/api/OverlayDismissConfig;Lcom/yazan/jetoverlay/api/OverlayContentFactory;)V
-	public final fun initialize (Lcom/yazan/jetoverlay/api/OverlayNotificationConfig;Lcom/yazan/jetoverlay/api/OverlayDismissConfig;Lcom/yazan/jetoverlay/api/OverlayPositionConfig;)V
-	public final fun initialize (Lcom/yazan/jetoverlay/api/OverlayNotificationConfig;Lcom/yazan/jetoverlay/api/OverlayDismissConfig;Lcom/yazan/jetoverlay/api/OverlayPositionConfig;Lcom/yazan/jetoverlay/api/OverlayContentFactory;)V
+	public final fun initialize (Lcom/yazan/jetoverlay/api/OverlayNotificationConfig;Lcom/yazan/jetoverlay/api/OverlayDismissConfig;Lcom/yazan/jetoverlay/api/OverlayPositionConfig;Lcom/yazan/jetoverlay/api/OverlayLimitConfig;)V
+	public final fun initialize (Lcom/yazan/jetoverlay/api/OverlayNotificationConfig;Lcom/yazan/jetoverlay/api/OverlayDismissConfig;Lcom/yazan/jetoverlay/api/OverlayPositionConfig;Lcom/yazan/jetoverlay/api/OverlayLimitConfig;Lcom/yazan/jetoverlay/api/OverlayContentFactory;)V
 	public static synthetic fun initialize$default (Lcom/yazan/jetoverlay/api/OverlaySdk;Lcom/yazan/jetoverlay/api/OverlayNotificationConfig;Lcom/yazan/jetoverlay/api/OverlayDismissConfig;Lcom/yazan/jetoverlay/api/OverlayContentFactory;ILjava/lang/Object;)V
-	public static synthetic fun initialize$default (Lcom/yazan/jetoverlay/api/OverlaySdk;Lcom/yazan/jetoverlay/api/OverlayNotificationConfig;Lcom/yazan/jetoverlay/api/OverlayDismissConfig;Lcom/yazan/jetoverlay/api/OverlayPositionConfig;ILjava/lang/Object;)V
-	public static synthetic fun initialize$default (Lcom/yazan/jetoverlay/api/OverlaySdk;Lcom/yazan/jetoverlay/api/OverlayNotificationConfig;Lcom/yazan/jetoverlay/api/OverlayDismissConfig;Lcom/yazan/jetoverlay/api/OverlayPositionConfig;Lcom/yazan/jetoverlay/api/OverlayContentFactory;ILjava/lang/Object;)V
+	public static synthetic fun initialize$default (Lcom/yazan/jetoverlay/api/OverlaySdk;Lcom/yazan/jetoverlay/api/OverlayNotificationConfig;Lcom/yazan/jetoverlay/api/OverlayDismissConfig;Lcom/yazan/jetoverlay/api/OverlayPositionConfig;Lcom/yazan/jetoverlay/api/OverlayLimitConfig;ILjava/lang/Object;)V
+	public static synthetic fun initialize$default (Lcom/yazan/jetoverlay/api/OverlaySdk;Lcom/yazan/jetoverlay/api/OverlayNotificationConfig;Lcom/yazan/jetoverlay/api/OverlayDismissConfig;Lcom/yazan/jetoverlay/api/OverlayPositionConfig;Lcom/yazan/jetoverlay/api/OverlayLimitConfig;Lcom/yazan/jetoverlay/api/OverlayContentFactory;ILjava/lang/Object;)V
 	public final fun isOverlayActive (Ljava/lang/String;)Z
 	public final fun moveTo (Ljava/lang/String;IIZ)Z
 	public static synthetic fun moveTo$default (Lcom/yazan/jetoverlay/api/OverlaySdk;Ljava/lang/String;IIZILjava/lang/Object;)Z

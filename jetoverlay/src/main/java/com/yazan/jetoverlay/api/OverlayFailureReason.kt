@@ -27,7 +27,13 @@ public enum class OverlayFailureReason(internal val description: String) {
     SERVICE_START_FAILED("the overlay service could not start"),
 
     /** The window manager rejected the overlay window. */
-    WINDOW_ADD_FAILED("the window manager rejected the overlay window");
+    WINDOW_ADD_FAILED("the window manager rejected the overlay window"),
+
+    /**
+     * As many overlays as [OverlayLimitConfig.maxOverlays] allows are already showing, and
+     * [OverlayLimitConfig.whenFull] is [OverlayLimitBehavior.REJECT].
+     */
+    LIMIT_REACHED("the most overlays allowed at once are already showing");
 
     internal companion object {
         /**
