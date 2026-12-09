@@ -55,15 +55,11 @@ class OverlayWindowTest {
     fun droppingAnOverlayOnTheDismissTargetHidesIt() {
         overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "trash", initialX = 100, initialY = 600)) }
         val window = overlays.waitForWindow("trash")
-        val start = overlays.windowParams(window)
         val (x, y) = overlays.centreOnScreen(window)
-        val size = overlays.onMain { window.width to window.height }
 
-        // The drop counts when the window's centre, in window coordinates, is near the bottom-centre target.
-        val metrics = overlays.context.resources.displayMetrics
-        val dx = metrics.widthPixels / 2f - (start.x + size.first / 2f)
-        val dy = metrics.heightPixels - 150f - (start.y + size.second / 2f)
-        val release = overlays.pressAndMove(x, y, x + dx, y + dy)
+        // Drop the overlay's centre on the target's centre, where the window manager draws it.
+        val target = overlays.dismissTargetFrame()
+        val release = overlays.pressAndMove(x, y, target.exactCenterX(), target.exactCenterY())
         overlays.waitUntil("dismiss target shown") { overlays.dismissTargetVisible() }
         release()
 

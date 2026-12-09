@@ -2,6 +2,7 @@ package com.yazan.jetoverlay
 
 import android.app.ActivityManager
 import android.content.Context
+import android.graphics.Rect
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -24,6 +25,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yazan.jetoverlay.api.OverlayDismissConfig
+import com.yazan.jetoverlay.api.OverlayPositionConfig
 import com.yazan.jetoverlay.api.OverlaySdk
 import com.yazan.jetoverlay.internal.AndroidLogger
 import com.yazan.jetoverlay.internal.OverlayLogger
@@ -43,6 +45,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class OverlayTestRule(
     private val dismissConfig: OverlayDismissConfig = OverlayDismissConfig(),
+    private val positionConfig: OverlayPositionConfig = OverlayPositionConfig(),
 ) : ExternalResource() {
 
     val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -71,7 +74,7 @@ class OverlayTestRule(
         waitUntil("service stopped before the test") { !isServiceRunning() }
         OverlaySdk.resetForTesting()
         OverlaySdk.logger = RecordingLogger(logged)
-        OverlaySdk.initialize(dismissConfig = dismissConfig, factory = { modifier, id, payload ->
+        OverlaySdk.initialize(dismissConfig = dismissConfig, positionConfig = positionConfig, factory = { modifier, id, payload ->
             val view = LocalView.current
             DisposableEffect(Unit) {
                 compositions.incrementAndGet()
@@ -142,14 +145,18 @@ class OverlayTestRule(
         }
     }
 
-    /** Our windows as the window manager reports them: (gravity, visible) for each. */
-    fun systemWindows(): List<Pair<String, Boolean>> {
-        val result = mutableListOf<Pair<String, Boolean>>()
+    /** One of our windows as the window manager reports it. [frame] is in screen pixels. */
+    data class SystemWindow(val gravity: String, val visible: Boolean, val frame: Rect?)
+
+    /** Our windows as the window manager reports them. */
+    fun systemWindows(): List<SystemWindow> {
+        val result = mutableListOf<SystemWindow>()
         var gravity: String? = null
         var visible: Boolean? = null
+        var frame: Rect? = null
         var ours = false
         fun flush() {
-            if (ours && gravity != null && visible != null) result += gravity!! to visible!!
+            if (ours && gravity != null && visible != null) result += SystemWindow(gravity!!, visible!!, frame)
         }
         for (line in shell("dumpsys window windows").lines()) {
             val header = Regex("""^\s*Window #\d+ Window\{\w+ u0 ([^}]*)\}:""").find(line)
@@ -158,18 +165,62 @@ class OverlayTestRule(
                 ours = header.groupValues[1] == context.packageName
                 gravity = null
                 visible = null
+                frame = null
                 continue
             }
             if (!ours) continue
             if ("mAttrs=" in line) gravity = Regex("""gr=([A-Z_ ]+?)(?: sim=| ty=| fmt=|$)""").find(line)?.groupValues?.get(1)?.trim()
             Regex("""mViewVisibility=0x(\w+)""").find(line)?.let { visible = it.groupValues[1] == "0" }
+            if (frame == null) {
+                Regex("""(?:^|\s)frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]""").find(line)?.let { m ->
+                    val (l, t, r, b) = m.destructured
+                    frame = Rect(l.toInt(), t.toInt(), r.toInt(), b.toInt())
+                }
+            }
         }
         flush()
         return result
     }
 
+    /** The dismiss target's window (the bottom-centre one), if it exists. */
+    fun dismissTargetWindow(): SystemWindow? = systemWindows().firstOrNull { it.gravity.startsWith("BOTTOM") }
+
     /** True if the dismiss target (the bottom-centre window) is currently visible. */
-    fun dismissTargetVisible(): Boolean = systemWindows().any { (gravity, visible) -> gravity.startsWith("BOTTOM") && visible }
+    fun dismissTargetVisible(): Boolean = dismissTargetWindow()?.visible == true
+
+    /** Where the dismiss target is drawn on screen, as the window manager reports it. */
+    fun dismissTargetFrame(): Rect {
+        var frame: Rect? = null
+        waitUntil("dismiss target window laid out") {
+            frame = dismissTargetWindow()?.frame?.takeIf { it.width() > 0 && it.height() > 0 }
+            frame != null
+        }
+        return frame!!
+    }
+
+    /** The view's rectangle on screen, in pixels. */
+    fun rectOnScreen(view: View): Rect = onMain {
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
+    }
+
+    /** The part of the screen not covered by system bars or a cutout, in screen pixels. */
+    fun safeArea(): Rect = onMain {
+        val metrics = context.getSystemService(WindowManager::class.java).maximumWindowMetrics
+        val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
+            android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()
+        )
+        Rect(
+            metrics.bounds.left + insets.left,
+            metrics.bounds.top + insets.top,
+            metrics.bounds.right - insets.right,
+            metrics.bounds.bottom - insets.bottom,
+        )
+    }
+
+    /** Pixels per dp. */
+    val density: Float get() = context.resources.displayMetrics.density
 
     /**
      * Presses at ([fromX], [fromY]) and moves the finger to ([toX], [toY]) in [steps] moves, keeping it down.
