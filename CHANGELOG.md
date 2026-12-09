@@ -13,6 +13,13 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - `jitpack.yml` pins JitPack to JDK 21, the JDK the project is built with.
 - `OverlayPositionConfig`, passed to `OverlaySdk.initialize(positionConfig = ...)`: `keepOnScreen` (default `true`) keeps overlays inside the screen's safe area, and `onRotation` chooses between keeping each overlay's relative place (default) and moving it back to its initial position when the screen rotates or changes size.
 - `OverlayDismissConfig.catchRadius`, `feedbackRadius` and `bottomMargin`, in dp, to tune the drag-to-dismiss target.
+- `OverlaySdk.events`: `Shown`, `Failed` (with an `OverlayFailureReason`), `Dismissed` (with `byUser`) and `Moved`.
+- `OverlaySdk.canShow(context)` and `OverlaySdk.permissionIntent(context)` for the "Display over other apps" permission.
+- `OverlaySdk.moveTo(id, x, y, animated)`, `getPosition(id)` and `hideAll()`.
+- `OverlaySdk.show(context, config) { content }` shows an overlay with its own content, without a factory. `initialize()` can be called without a factory.
+- `OverlayLogger` and `OverlaySdk.logger`, to send the library's log messages elsewhere.
+- `OverlayNotificationConfig.contentIntent`, what tapping the notification opens.
+- The public API is recorded in `jetoverlay/api/jetoverlay.api` and checked by `./gradlew check`; the library is built in Kotlin's explicit API mode.
 
 ### Changed
 - **Behaviour change: `OverlayConfig.width` and `height` are now real dp.** They used to be applied as pixels, so `200.dp` gave a 200 px window (about 76 dp on a 420 dpi phone). Windows with a fixed size now come out larger on most phones; if you tuned the numbers to the old behaviour, divide them by the screen density (for example `76.dp` instead of `200.dp` on a 420 dpi device).
@@ -37,4 +44,5 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - With `dragEnabled = false`, touching an overlay no longer shows the dismiss target, and taps reach the content.
 - Dropping an overlay on the dismiss target now dismisses it where the target is drawn. The drop used to be compared with a point about 240 px below the visible target on a typical phone (the overlay's window coordinates were compared with screen coordinates), so it often missed.
 - Overlay windows now set `FLAG_NOT_TOUCH_MODAL`, so touches outside an overlay always reach the app below.
+- Tapping the service notification did nothing. It now opens the app (or `contentIntent`).
 - KDoc now matches the behaviour (the service stops after the last overlay is hidden; `initialize()` may be called again; the default dismiss icon is an X; the default notification icon).

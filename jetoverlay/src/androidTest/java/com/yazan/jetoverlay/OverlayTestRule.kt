@@ -25,11 +25,19 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yazan.jetoverlay.api.OverlayDismissConfig
+import com.yazan.jetoverlay.api.OverlayEvent
+import com.yazan.jetoverlay.api.OverlayNotificationConfig
 import com.yazan.jetoverlay.api.OverlayPositionConfig
 import com.yazan.jetoverlay.api.OverlaySdk
-import com.yazan.jetoverlay.internal.AndroidLogger
-import com.yazan.jetoverlay.internal.OverlayLogger
+import com.yazan.jetoverlay.api.AndroidLogger
+import com.yazan.jetoverlay.api.OverlayLogger
 import com.yazan.jetoverlay.service.OverlayService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.rules.ExternalResource
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -46,6 +54,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class OverlayTestRule(
     private val dismissConfig: OverlayDismissConfig = OverlayDismissConfig(),
     private val positionConfig: OverlayPositionConfig = OverlayPositionConfig(),
+    private val notificationConfig: OverlayNotificationConfig = OverlayNotificationConfig(),
 ) : ExternalResource() {
 
     val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -66,6 +75,11 @@ class OverlayTestRule(
     /** Everything the SDK logged during the test (also forwarded to logcat). */
     val logged = CopyOnWriteArrayList<String>()
 
+    /** Every event [OverlaySdk.events] sent during the test, in order. */
+    val events = CopyOnWriteArrayList<OverlayEvent>()
+
+    private var eventScope: CoroutineScope? = null
+
     override fun before() {
         allowOverlays(true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -74,7 +88,11 @@ class OverlayTestRule(
         waitUntil("service stopped before the test") { !isServiceRunning() }
         OverlaySdk.resetForTesting()
         OverlaySdk.logger = RecordingLogger(logged)
-        OverlaySdk.initialize(dismissConfig = dismissConfig, positionConfig = positionConfig, factory = { modifier, id, payload ->
+        // Subscribe before the test runs: events are not replayed.
+        eventScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scope ->
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { OverlaySdk.events.collect { events += it } }
+        }
+        OverlaySdk.initialize(notificationConfig = notificationConfig, dismissConfig = dismissConfig, positionConfig = positionConfig, factory = { modifier, id, payload ->
             val view = LocalView.current
             DisposableEffect(Unit) {
                 compositions.incrementAndGet()
@@ -103,6 +121,7 @@ class OverlayTestRule(
             context.stopService(android.content.Intent(context, OverlayService::class.java))
             waitUntil("leftover service stopped") { !isServiceRunning() }
         }
+        eventScope?.cancel()
         OverlaySdk.resetForTesting()
     }
 

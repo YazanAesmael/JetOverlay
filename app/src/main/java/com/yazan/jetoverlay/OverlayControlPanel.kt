@@ -1,10 +1,8 @@
 package com.yazan.jetoverlay
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -59,7 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yazan.jetoverlay.api.OverlayConfig
@@ -90,7 +87,7 @@ fun OverlayControlPanel(modifier: Modifier = Modifier) {
     val overlayHalfSize = with(density) { 50.dp.roundToPx() }
 
     var hasOverlayPermission by remember {
-        mutableStateOf(Settings.canDrawOverlays(context))
+        mutableStateOf(OverlaySdk.canShow(context))
     }
 
     var hasNotificationPermission by remember {
@@ -115,7 +112,7 @@ fun OverlayControlPanel(modifier: Modifier = Modifier) {
 
     // Automatically refresh permission state when returning from Settings
     LifecycleResumeEffect(Unit) {
-        val newOverlayPermission = Settings.canDrawOverlays(context)
+        val newOverlayPermission = OverlaySdk.canShow(context)
         if (newOverlayPermission != hasOverlayPermission) {
             hasOverlayPermission = newOverlayPermission
         }
@@ -180,11 +177,7 @@ fun OverlayControlPanel(modifier: Modifier = Modifier) {
                     text = "Tap to enable 'Display over other apps'",
                     icon = Icons.Rounded.Add
                 ) {
-                    val intent = Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        "package:${context.packageName}".toUri()
-                    )
-                    context.startActivity(intent)
+                    context.startActivity(OverlaySdk.permissionIntent(context))
                 }
             }
 
@@ -219,6 +212,9 @@ fun OverlayControlPanel(modifier: Modifier = Modifier) {
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         DemoChecks(activeOverlays = activeOverlays, showShape = ::showShape)
+                    }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        DemoApiChecks(activeOverlays = activeOverlays)
                     }
                 }
             }

@@ -19,6 +19,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Subscribe before anything is shown: events are not replayed.
+        DemoEventLog.start()
 
         // Initialize the SDK. A debug build launched with `--ez skip_init true` (after a force-stop) skips it, to
         // check that show() then fails at the call site.

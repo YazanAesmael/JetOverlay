@@ -12,6 +12,7 @@ import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -34,12 +35,15 @@ import com.yazan.jetoverlay.internal.DismissFeedback
 import com.yazan.jetoverlay.internal.DismissGeometry
 import com.yazan.jetoverlay.internal.DismissTargetView
 import com.yazan.jetoverlay.internal.DragTracker
+import com.yazan.jetoverlay.internal.InlineContent
 import com.yazan.jetoverlay.internal.OverlayDefaults
 import com.yazan.jetoverlay.internal.OverlayDisplay
-import com.yazan.jetoverlay.internal.OverlayFailure
+import com.yazan.jetoverlay.api.OverlayFailureReason
+import com.yazan.jetoverlay.api.OverlayPosition
 import com.yazan.jetoverlay.internal.OverlayPlacement
 import com.yazan.jetoverlay.internal.OverlayRegistry
 import com.yazan.jetoverlay.internal.OverlayViewWrapper
+import com.yazan.jetoverlay.internal.OverlayWindowController
 import com.yazan.jetoverlay.internal.PixelArea
 import com.yazan.jetoverlay.internal.PixelPoint
 import com.yazan.jetoverlay.internal.PixelPosition
@@ -66,7 +70,7 @@ import kotlinx.coroutines.flow.onEach
  * measured from a laid-out overlay window, so what the user sees and what counts as a drop always agree. Overlays
  * are kept inside the display's safe area (see [com.yazan.jetoverlay.api.OverlayPositionConfig]).
  */
-class OverlayService : Service() {
+public class OverlayService : Service() {
 
     private val display by lazy { OverlayDisplay(this) }
     private val windowManager: WindowManager get() = display.windowManager
@@ -126,6 +130,7 @@ class OverlayService : Service() {
             observing = true
             refreshGeometry()
             display.startListening(mainHandler) { scheduleDisplayChange() }
+            OverlaySdk.windowController = controller
             setupDismissView()
             observeOverlays()
         }
@@ -194,6 +199,40 @@ class OverlayService : Service() {
                 OverlaySdk.logger.warn("Could not move the window for overlay '${window.id}'", e)
             }
         }
+        // While dragged or sliding, report at most every MOVED_THROTTLE_MS; at rest, every change.
+        reportMove(window, force = !window.isMoving)
+    }
+
+    /** Sends [com.yazan.jetoverlay.api.OverlayEvent.Moved] if the window is somewhere new since the last report. */
+    private fun reportMove(window: OverlayWindow, force: Boolean) {
+        if (windows[window.id] !== window) return
+        val position = PixelPosition(window.params.x, window.params.y)
+        if (position == window.lastReported) return
+        val now = SystemClock.uptimeMillis()
+        if (!force && now - window.lastReportedAt < MOVED_THROTTLE_MS) return
+        window.lastReported = position
+        window.lastReportedAt = now
+        OverlaySdk.onMoved(window.id, position.x, position.y)
+    }
+
+    /** [OverlaySdk.moveTo] and [OverlaySdk.getPosition], for windows of this service. */
+    private val controller = object : OverlayWindowController {
+        override fun moveTo(id: String, x: Int, y: Int, animated: Boolean): Boolean {
+            val window = windows[id] ?: return false
+            if (stopped) return false
+            window.snapBack?.cancel()
+            val (width, height) = sizeOf(window)
+            val target = OverlayPlacement.constrain(
+                x, y, width, height, windowArea(), OverlaySdk.positionConfig.keepOnScreen, minGrabbable,
+            )
+            // A finger that is down keeps dragging from the window's new place.
+            if (draggingId == id) window.reanchor = true
+            if (animated) animateTo(window, target) else moveTo(window, target)
+            return true
+        }
+
+        override fun position(id: String): OverlayPosition? =
+            windows[id]?.let { OverlayPosition(it.params.x, it.params.y) }
     }
 
     private fun scheduleDisplayChange() {
@@ -245,6 +284,7 @@ class OverlayService : Service() {
             } catch (e: Exception) {
                 OverlaySdk.logger.warn("Could not move the window for overlay '${window.id}' after a display change", e)
             }
+            reportMove(window, force = true)
         }
         updateDismissTargetPosition()
 
@@ -367,7 +407,7 @@ class OverlayService : Service() {
     private fun addOverlay(id: String, data: OverlaySdk.ActiveOverlay) {
         if (windows.containsKey(id)) return
         if (!OverlaySdk.platform.canDrawOverlays(this)) {
-            OverlaySdk.reportFailure(id, data, OverlayFailure.PERMISSION_MISSING)
+            OverlaySdk.reportFailure(id, data, OverlayFailureReason.PERMISSION_MISSING)
             return
         }
 
@@ -392,14 +432,16 @@ class OverlayService : Service() {
         // Place it where the position config allows. A window that sizes itself to its content has no size yet;
         // it is checked again once it is laid out.
         val (width, height) = sizeOf(window)
+        val wanted = OverlaySdk.pendingPositions.remove(id) ?: OverlayPosition(data.config.initialX, data.config.initialY)
         val start = OverlayPlacement.constrain(
-            data.config.initialX, data.config.initialY, width, height, windowArea(),
+            wanted.x, wanted.y, width, height, windowArea(),
             OverlaySdk.positionConfig.keepOnScreen, minGrabbable,
         )
         params.x = start.x
         params.y = start.y
+        window.lastReported = start
 
-        val contentFactory = OverlaySdk.getContentFactory()
+        val contentFactory = OverlaySdk.contentFactoryOrNull()
         val dragEnabled = OverlaySdk.dismissConfig.dragEnabled
 
         viewWrapper.setContent {
@@ -427,7 +469,7 @@ class OverlayService : Service() {
                         setDismissTargetShown(false)
 
                         if (isDismissHovering) {
-                            OverlaySdk.hide(id)
+                            OverlaySdk.dismissByUser(id)
                         } else {
                             // Reset animation if not dismissed
                             scale = 1f
@@ -476,12 +518,15 @@ class OverlayService : Service() {
                         this.alpha = alpha
                     }
             ) {
-                contentFactory.Content(
-                    modifier = Modifier, // Drag is handled by the parent Box
-                    id = id,
-                    // Read from state, so showing the id again or update() recomposes with the new payload.
-                    payload = window.entry.payload
-                )
+                // Read from state, so showing the id again or update() recomposes with the new payload.
+                when (val payload = window.entry.payload) {
+                    is InlineContent -> payload.content()
+                    else -> checkNotNull(contentFactory) { "No content factory for overlay '$id'" }.Content(
+                        modifier = Modifier, // Drag is handled by the parent Box
+                        id = id,
+                        payload = payload
+                    )
+                }
             }
         }
 
@@ -502,9 +547,10 @@ class OverlayService : Service() {
             windowManager.addView(viewWrapper, params)
             viewWrapper.resume()
             windows[id] = window
+            OverlaySdk.onShown(id)
         } catch (e: Exception) {
             viewWrapper.destroy()
-            OverlaySdk.reportFailure(id, data, OverlayFailure.forWindowAdd(e), e)
+            OverlaySdk.reportFailure(id, data, OverlayFailureReason.forWindowAdd(e), e)
         }
     }
 
@@ -512,11 +558,24 @@ class OverlayService : Service() {
      * After a drop that did not dismiss: with keepOnScreen, a window left partly off screen slides back in.
      */
     private fun settleAfterDrop(window: OverlayWindow) {
-        if (stopped || windows[window.id] !== window || !OverlaySdk.positionConfig.keepOnScreen) return
+        if (stopped || windows[window.id] !== window) return
+        if (!OverlaySdk.positionConfig.keepOnScreen) {
+            reportMove(window, force = true)
+            return
+        }
         val (width, height) = sizeOf(window)
         val target = PositionClamp.clamp(window.params.x, window.params.y, width, height, windowArea())
-        if (target.x == window.params.x && target.y == window.params.y) return
+        if (target.x == window.params.x && target.y == window.params.y) {
+            reportMove(window, force = true)
+            return
+        }
+        animateTo(window, target)
+    }
 
+    /** Slides [window] to [target], reporting where it comes to rest. */
+    private fun animateTo(window: OverlayWindow, target: PixelPosition) {
+        window.snapBack?.cancel()
+        if (target.x == window.params.x && target.y == window.params.y) return
         val fromX = window.params.x
         val fromY = window.params.y
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -536,6 +595,7 @@ class OverlayService : Service() {
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {
                     if (window.snapBack === animation) window.snapBack = null
+                    reportMove(window, force = true)
                 }
 
                 override fun onAnimationCancel(animation: android.animation.Animator) {
@@ -663,6 +723,7 @@ class OverlayService : Service() {
     }
 
     private fun tearDown() {
+        if (OverlaySdk.windowController === controller) OverlaySdk.windowController = null
         serviceScope.cancel()
         mainHandler.removeCallbacksAndMessages(null)
         if (observing) display.stopListening()
@@ -698,7 +759,7 @@ class OverlayService : Service() {
                 OverlaySdk.logger.warn("Repeated startForeground failed; the overlay service stays in the foreground", e)
                 return true
             }
-            val reason = OverlayFailure.forServiceStart(e)
+            val reason = OverlayFailureReason.forServiceStart(e)
             OverlaySdk.activeOverlays.value.forEach { (id, entry) -> OverlaySdk.reportFailure(id, entry, reason, e) }
             stopAndTearDown()
             return false
@@ -730,6 +791,17 @@ class OverlayService : Service() {
         )
         val stopAction = Notification.Action.Builder(null, getString(R.string.jetoverlay_notification_stop), stopIntent).build()
 
+        // Tapping opens what the app configured, or else the app itself.
+        val contentIntent = config.contentIntent ?: packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
+            PendingIntent.getActivity(
+                this,
+                0,
+                launch,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        }
+        contentIntent?.let { builder.setContentIntent(it) }
+
         return builder
             .setContentTitle(config.title)
             .setContentText(config.message)
@@ -753,6 +825,10 @@ class OverlayService : Service() {
         /** Set when the screen changed during a drag: the next move restarts the drag from the window's new place. */
         var reanchor: Boolean = false
 
+        /** The position last sent as a Moved event, and when. */
+        var lastReported: PixelPosition? = null
+        var lastReportedAt: Long = 0L
+
         /** True while the window is dragged or sliding, when its params run ahead of where it is drawn. */
         val isMoving: Boolean get() = draggingId == id || snapBack != null
     }
@@ -760,5 +836,8 @@ class OverlayService : Service() {
     internal companion object {
         /** Hides every overlay and stops the service; sent by the notification's Stop action. */
         const val ACTION_STOP = "com.yazan.jetoverlay.action.STOP"
+
+        /** Moved events while an overlay is dragged or sliding: at most one per this many milliseconds. */
+        private const val MOVED_THROTTLE_MS = 100L
     }
 }

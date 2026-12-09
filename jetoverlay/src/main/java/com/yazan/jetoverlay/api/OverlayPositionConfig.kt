@@ -13,13 +13,13 @@ package com.yazan.jetoverlay.api
  * axis. In both modes an overlay can be dragged past an edge while the finger is down, by the same 48 dp rule.
  * @property onRotation What happens to overlays when the screen rotates or its size changes.
  */
-data class OverlayPositionConfig(
+public data class OverlayPositionConfig(
     val keepOnScreen: Boolean = true,
     val onRotation: OverlayRotationBehavior = OverlayRotationBehavior.KEEP_RELATIVE_POSITION,
 )
 
 /** What happens to overlays when the screen rotates or its size changes (see [OverlayPositionConfig.onRotation]). */
-enum class OverlayRotationBehavior {
+public enum class OverlayRotationBehavior {
     /**
      * Each overlay keeps its relative place on screen: one in the bottom-right corner stays in the bottom-right
      * corner. Then the rules of [OverlayPositionConfig.keepOnScreen] apply.

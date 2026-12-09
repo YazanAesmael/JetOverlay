@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
  * @property bottomMargin Gap between the dismissal target and the bottom of the screen's safe area (above the
  * navigation bar).
  */
-data class OverlayDismissConfig(
+public data class OverlayDismissConfig(
     val deleteEnabled: Boolean = true,
     val dragEnabled: Boolean = true,
     val icon: ImageVector? = null,
@@ -38,7 +38,7 @@ data class OverlayDismissConfig(
 ) {
     /** The constructor of 1.2.x, kept so code compiled against it keeps working. */
     @Deprecated("Kept for binary compatibility with 1.2.x.", level = DeprecationLevel.HIDDEN)
-    constructor(
+    public constructor(
         deleteEnabled: Boolean = true,
         dragEnabled: Boolean = true,
         icon: ImageVector? = null,
@@ -59,7 +59,7 @@ data class OverlayDismissConfig(
 
     /** The copy() of 1.2.x, kept so code compiled against it keeps working. */
     @Deprecated("Kept for binary compatibility with 1.2.x.", level = DeprecationLevel.HIDDEN)
-    fun copy(
+    public fun copy(
         deleteEnabled: Boolean = this.deleteEnabled,
         dragEnabled: Boolean = this.dragEnabled,
         icon: ImageVector? = this.icon,
