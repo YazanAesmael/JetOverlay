@@ -254,6 +254,29 @@ class OverlayFeaturesTest {
         window = overlays.waitForWindow("remembered")
         overlays.windowParams(window).let { assertEquals(0 to 0, it.x to it.y) }
     }
+
+    /** A place reached by dragging is remembered too, also when a slow drag already reported it before the drop. */
+    @Test
+    fun aDraggedPositionIsRemembered() = rule.with(
+        positionConfig = OverlayPositionConfig(rememberPositions = true),
+    ) {
+        overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "dragged", initialX = 100, initialY = 600)) }
+        var window = overlays.waitForWindow("dragged")
+        val (x, y) = overlays.centreOnScreen(window)
+        // Moves further apart than the Moved throttle: each one is reported, the last too, so the drop adds no new place.
+        val release = overlays.pressAndMove(x, y, x + 200f, y + 400f, steps = 6, stepMs = 150)
+        release()
+        Thread.sleep(600)
+        val dropped = overlays.windowParams(window).let { it.x to it.y }
+        assertTrue("the drag moved the overlay", dropped != (100 to 600))
+        overlays.onMain { OverlaySdk.hide("dragged") }
+        overlays.waitUntil("hidden") { !overlays.isAttached(window) }
+        overlays.hosts.remove("dragged")
+
+        overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "dragged", initialX = 100, initialY = 600)) }
+        window = overlays.waitForWindow("dragged")
+        overlays.windowParams(window).let { assertEquals(dropped, it.x to it.y) }
+    }
 }
 
 /**

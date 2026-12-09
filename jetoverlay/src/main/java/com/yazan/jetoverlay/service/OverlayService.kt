@@ -253,19 +253,29 @@ public class OverlayService : Service() {
         reportMove(window, force = !window.isMoving)
     }
 
-    /** Sends [com.yazan.jetoverlay.api.OverlayEvent.Moved] if the window is somewhere new since the last report. */
+    /**
+     * Sends [com.yazan.jetoverlay.api.OverlayEvent.Moved] if the window is somewhere new since the last report, and
+     * saves where it rests for OverlayPositionConfig.rememberPositions.
+     */
     private fun reportMove(window: OverlayWindow, force: Boolean) {
         if (windows[window.id] !== window) return
         val position = PixelPosition(window.params.x, window.params.y)
+        // Saved even when this place was already reported: a drag often reports its last place while still moving.
+        if (force && !window.isMoving) savePosition(window, position)
         if (position == window.lastReported) return
         val now = SystemClock.uptimeMillis()
         if (!force && now - window.lastReportedAt < MOVED_THROTTLE_MS) return
         window.lastReported = position
         window.lastReportedAt = now
         OverlaySdk.onMoved(window.id, position.x, position.y)
-        if (force && !window.isMoving && OverlaySdk.positionConfig.rememberPositions) {
-            positionStore.save(window.id, SavedPosition(position, windowArea()))
-        }
+    }
+
+    private fun savePosition(window: OverlayWindow, position: PixelPosition) {
+        if (!OverlaySdk.positionConfig.rememberPositions) return
+        val saved = SavedPosition(position, windowArea())
+        if (saved == window.lastSaved) return
+        window.lastSaved = saved
+        positionStore.save(window.id, saved)
     }
 
     /** [OverlaySdk.moveTo] and [OverlaySdk.getPosition], for windows of this service. */
@@ -962,6 +972,9 @@ public class OverlayService : Service() {
         /** The position last sent as a Moved event, and when. */
         var lastReported: PixelPosition? = null
         var lastReportedAt: Long = 0L
+
+        /** The last place saved for OverlayPositionConfig.rememberPositions, so an unchanged place is not saved again. */
+        var lastSaved: SavedPosition? = null
 
         /** True while the window is dragged or sliding, when its params run ahead of where it is drawn. */
         val isMoving: Boolean get() = draggingId == id || snapBack != null
