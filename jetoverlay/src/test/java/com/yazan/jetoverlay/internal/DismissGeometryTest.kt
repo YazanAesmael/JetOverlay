@@ -9,6 +9,7 @@ import kotlin.math.sqrt
 
 class DismissGeometryTest {
 
+    /** A plain 350 px radius, the size the 1.2.x service used, as a convenient example. */
     private val legacy = DismissGeometry(catchRadius = 350f)
 
     @Test
@@ -157,60 +158,60 @@ class DismissGeometryTest {
     }
 
     /**
-     * Locks in the 1.2.2 behaviour: the same hover decision and bit-identical scale and alpha as the collision
-     * code that lived in OverlayService, for a grid of window positions, window sizes (zero, odd, larger than
-     * the screen) and screen sizes (portrait, landscape, small).
+     * The dismiss zone is defined in dp, so it covers the same physical distance on every density, in portrait and
+     * in landscape. (Up to 1.2.x it was a fixed 350 px from a point 150 px above the bottom of the screen, so it was
+     * huge on low-density screens and covered most of the height in landscape.)
      */
     @Test
-    fun matchesTheOriginalServiceCollisionExactly() {
-        val screens = listOf(1080 to 2424, 2424 to 1080, 720 to 1280, 1 to 1)
-        val sizes = listOf(0 to 0, 263 to 263, 1 to 3, 157 to 401, 3000 to 3000)
-        var checked = 0
-        var over = 0
-        for ((screenWidth, screenHeight) in screens) {
-            for ((w, h) in sizes) {
-                for (x in -400..screenWidth + 400 step 37) {
-                    for (y in -400..screenHeight + 400 step 41) {
-                        val expected = originalCollision(x, y, w, h, screenWidth, screenHeight)
-                        val actual = legacy.evaluate(
-                            overlayCenterX = (x + (w / 2)).toFloat(),
-                            overlayCenterY = (y + (h / 2)).toFloat(),
-                            targetCenterX = (screenWidth / 2).toFloat(),
-                            targetCenterY = (screenHeight - 150).toFloat(),
-                        )
-                        val where = "x=$x y=$y w=$w h=$h screen=${screenWidth}x$screenHeight"
-                        assertEquals(where, expected.hovering, actual.isOver)
-                        assertEquals(where, expected.scale.toRawBits(), actual.scale.toRawBits())
-                        assertEquals(where, expected.alpha.toRawBits(), actual.alpha.toRawBits())
-                        checked++
-                        if (expected.hovering) over++
-                    }
+    fun dpRadiiCoverTheSameDistanceOnEveryDensityAndOrientation() {
+        for (density in DENSITIES) {
+            val geometry = OverlayPlacement.dismissGeometry(catchRadiusDp = 88f, feedbackRadiusDp = 150f, density = density)
+            for ((widthDp, heightDp) in listOf(411 to 923, 923 to 411)) {
+                val targetX = widthDp * density / 2f
+                val targetY = (heightDp - 100) * density
+                val where = "density=$density screen=${widthDp}x${heightDp}dp"
+
+                // 87 dp away, in any direction, is a drop; 89 dp is not.
+                for ((dx, dy) in listOf(1f to 0f, 0f to -1f, -0.6f to -0.8f)) {
+                    val inside = geometry.evaluate(targetX + dx * 87f * density, targetY + dy * 87f * density, targetX, targetY)
+                    val outside = geometry.evaluate(targetX + dx * 89f * density, targetY + dy * 89f * density, targetX, targetY)
+                    assertTrue(where, inside.isOver)
+                    assertFalse(where, outside.isOver)
+                    // Between the catch and feedback radii the overlay is warned but not dismissed.
+                    assertEquals(where, DismissProximity.NEAR, outside.proximity)
                 }
+                val far = geometry.evaluate(targetX, targetY - 151f * density, targetX, targetY)
+                assertEquals(where, DismissProximity.NONE, far.proximity)
+
+                // The feedback depends only on the distance in dp.
+                val halfway = geometry.evaluate(targetX, targetY - 75f * density, targetX, targetY)
+                assertEquals(where, 1f - 0.5f * 0.6f, halfway.scale, 1e-4f)
+                assertEquals(where, 1f - 0.5f * 0.7f, halfway.alpha, 1e-4f)
             }
         }
-        // The grid must exercise both sides of the radius, or the comparison above proves little.
-        assertTrue("checked=$checked", checked > 10_000)
-        assertTrue("over=$over", over > 100)
     }
 
-    private data class OriginalEffects(val hovering: Boolean, val scale: Float, val alpha: Float)
+    @Test
+    fun feedbackRadiusBelowTheCatchRadiusIsRaisedToIt() {
+        val geometry = OverlayPlacement.dismissGeometry(catchRadiusDp = 100f, feedbackRadiusDp = 20f, density = 2f)
+        assertEquals(200f, geometry.catchRadius, 0f)
+        assertEquals(200f, geometry.pullRadius, 0f)
+    }
 
-    /** Verbatim copy of the collision maths from OverlayService.checkDismissCollision in 1.2.2. */
-    private fun originalCollision(x: Int, y: Int, w: Int, h: Int, screenWidth: Int, screenHeight: Int): OriginalEffects {
-        val overlayCenterX = x + (w / 2)
-        val overlayCenterY = y + (h / 2)
-        val targetCenterX = screenWidth / 2
-        val targetCenterY = screenHeight - 150
-        val distance = hypot(
-            (overlayCenterX - targetCenterX).toDouble(),
-            (overlayCenterY - targetCenterY).toDouble()
-        )
-        val threshold = 350.0
-        return if (distance < threshold) {
-            val progress = ((threshold - distance) / threshold).coerceIn(0.0, 1.0).toFloat()
-            OriginalEffects(true, 1f - (progress * 0.6f), 1f - (progress * 0.7f))
-        } else {
-            OriginalEffects(false, 1f, 1f)
-        }
+    @Test
+    fun unspecifiedRadiiFallBackToTheDefaults() {
+        val geometry = OverlayPlacement.dismissGeometry(Float.NaN, Float.NaN, density = 2f)
+        assertEquals(OverlayDefaults.CATCH_RADIUS.value * 2f, geometry.catchRadius, 0f)
+        assertEquals(OverlayDefaults.FEEDBACK_RADIUS.value * 2f, geometry.pullRadius, 0f)
+    }
+
+    @Test
+    fun negativeRadiusNeverDismisses() {
+        val geometry = OverlayPlacement.dismissGeometry(catchRadiusDp = -10f, feedbackRadiusDp = -10f, density = 2f)
+        assertFalse(geometry.evaluate(0f, 0f, 0f, 0f).isOver)
+    }
+
+    private companion object {
+        val DENSITIES = listOf(1.0f, 2.0f, 2.625f, 3.5f)
     }
 }
