@@ -51,12 +51,14 @@ internal data class RegistryTransition<T>(
  *
  * @property removed Ids whose windows must be removed, in the order the live windows were created.
  * @property added Ids whose windows must be created, with their entries, in the order they were requested.
+ * @property updated Ids whose windows stay but whose entry changed, with the new entries, in the order requested.
  */
 internal data class OverlayDiff<T>(
     val removed: List<String>,
     val added: Map<String, T>,
+    val updated: Map<String, T>,
 ) {
-    val isEmpty: Boolean get() = removed.isEmpty() && added.isEmpty()
+    val isEmpty: Boolean get() = removed.isEmpty() && added.isEmpty() && updated.isEmpty()
 }
 
 /**
@@ -123,14 +125,21 @@ internal class OverlayRegistry<T>(
         const val UNLIMITED: Int = Int.MAX_VALUE
 
         /**
-         * Works out which windows to remove and which to create so that the windows that are live ([liveIds])
-         * match the [requested] overlays. Removals keep the order of [liveIds]; additions keep the order of [requested].
+         * Works out which windows to remove, create or update so that the [live] windows (with the entries they
+         * show) match the [requested] overlays. Entries are compared with `equals`. Removals keep the order of
+         * [live]; additions and updates keep the order of [requested].
          */
-        fun <T> diff(liveIds: Set<String>, requested: Map<String, T>): OverlayDiff<T> {
-            val removed = liveIds.filter { it !in requested }
+        fun <T> diff(live: Map<String, T>, requested: Map<String, T>): OverlayDiff<T> {
+            val removed = live.keys.filter { it !in requested }
             val added = LinkedHashMap<String, T>()
-            requested.forEach { (id, entry) -> if (id !in liveIds) added[id] = entry }
-            return OverlayDiff(removed, added)
+            val updated = LinkedHashMap<String, T>()
+            requested.forEach { (id, entry) ->
+                when {
+                    id !in live -> added[id] = entry
+                    live[id] != entry -> updated[id] = entry
+                }
+            }
+            return OverlayDiff(removed, added, updated)
         }
     }
 }

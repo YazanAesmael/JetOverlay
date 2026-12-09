@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -148,7 +149,31 @@ fun OverlayControlPanel(modifier: Modifier = Modifier) {
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        fun showShape(option: OverlayOption) {
+            // Calculate circular position
+            val (startX, startY) = circleSlot(
+                index = options.indexOf(option),
+                count = options.size,
+                centerX = centerX,
+                centerY = centerY,
+                radius = radius,
+                halfSize = overlayHalfSize
+            )
+
+            OverlaySdk.show(
+                context = context,
+                config = OverlayConfig(
+                    id = option.id,
+                    initialX = startX,
+                    initialY = startY
+                ),
+                payload = option.color.value.toLong()
+            )
+        }
+
         when {
+            !DemoOverlays.initialized -> NotInitializedCheck()
+
             !hasOverlayPermission -> {
                 PermissionWarningCard(
                     title = "Overlay Permission Required",
@@ -181,39 +206,19 @@ fun OverlayControlPanel(modifier: Modifier = Modifier) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Use itemsIndexed to calculate the angle for each specific item
-                    itemsIndexed(options) { index, option ->
+                    itemsIndexed(options) { _, option ->
                         val isActive = activeOverlays.containsKey(option.id)
 
                         OverlayOptionCard(
                             option = option,
                             isActive = isActive,
                             onClick = {
-                                if (isActive) {
-                                    OverlaySdk.hide(option.id)
-                                } else {
-                                    // Calculate circular position
-                                    val (startX, startY) = circleSlot(
-                                        index = index,
-                                        count = options.size,
-                                        centerX = centerX,
-                                        centerY = centerY,
-                                        radius = radius,
-                                        halfSize = overlayHalfSize
-                                    )
-
-                                    OverlaySdk.show(
-                                        context = context,
-                                        config = OverlayConfig(
-                                            id = option.id,
-                                            initialX = startX,
-                                            initialY = startY
-                                        ),
-                                        payload = option.color.value.toLong()
-                                    )
-                                }
+                                if (isActive) OverlaySdk.hide(option.id) else showShape(option)
                             }
                         )
+                    }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        DemoChecks(activeOverlays = activeOverlays, showShape = ::showShape)
                     }
                 }
             }
@@ -351,10 +356,9 @@ fun PermissionWarningCard(
 /**
  * The actual content rendered inside the floating window.
  *
- * This function is passed to the SDK factory and demonstrates how to handle
- * the [modifier] provided by the SDK to enable dragging behavior.
+ * This function is passed to the SDK factory. The SDK handles dragging around it; tapping it hides the overlay.
  *
- * @param modifier The modifier passed by [OverlaySdk]. This MUST be applied to the root element to enable dragging.
+ * @param modifier The modifier passed by [OverlaySdk], applied to the root element.
  * @param id The unique ID of the overlay.
  * @param color The specific color payload for this overlay instance.
  */
