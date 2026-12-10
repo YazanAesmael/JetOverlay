@@ -1,5 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every text the library shows. Apps translate or replace any of them by defining a string with the same name in
+    their own resources (values/strings.xml, values-xx/strings.xml).
+-->
 <resources>
-    <!-- Action on the overlay service notification that hides every overlay. Apps can override it to translate it. -->
+    <!-- Action on the overlay service notification that hides every overlay. -->
     <string name="jetoverlay_notification_stop">Stop</string>
+    <!-- Default title of the overlay service notification, when OverlayNotificationConfig.title is empty. -->
+    <string name="jetoverlay_notification_title">Overlay Active</string>
+    <!-- Default text of the overlay service notification, when OverlayNotificationConfig.message is empty. -->
+    <string name="jetoverlay_notification_message">Tap to manage active overlays</string>
+    <!-- Default name of the notification channel shown in system settings, when OverlayNotificationConfig.channelName is empty. -->
+    <string name="jetoverlay_notification_channel">Overlay Service</string>
+    <!-- Spoken description of the dismiss target shown while an overlay is dragged. -->
+    <string name="jetoverlay_dismiss_target">Dismiss overlay</string>
+    <!-- Accessibility action on an overlay: removes it, as dropping it on the dismiss target does. -->
+    <string name="jetoverlay_action_dismiss">Dismiss</string>
+    <!-- Accessibility actions on a draggable overlay: move it a step, or to the other edge when it docks to edges. -->
+    <string name="jetoverlay_action_move_left">Move left</string>
+    <string name="jetoverlay_action_move_right">Move right</string>
+    <string name="jetoverlay_action_move_up">Move up</string>
+    <string name="jetoverlay_action_move_down">Move down</string>
 </resources>

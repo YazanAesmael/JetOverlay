@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<baseline version="1.0">
+    <file name="jetoverlay/src/androidTest/java/com/yazan/jetoverlay/OverlayApiTest.kt">
+        <error line="52" column="121" source="standard:max-line-length" />
+        <error line="61" column="120" source="standard:max-line-length" />
+        <error line="94" column="121" source="standard:max-line-length" />
+        <error line="110" column="121" source="standard:max-line-length" />
+        <error line="173" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/androidTest/java/com/yazan/jetoverlay/OverlayDragDisabledTest.kt">
+        <error line="22" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/androidTest/java/com/yazan/jetoverlay/OverlayFeaturesTest.kt">
+        <error line="44" column="121" source="standard:max-line-length" />
+        <error line="59" column="121" source="standard:max-line-length" />
+        <error line="79" column="121" source="standard:max-line-length" />
+        <error line="82" column="121" source="standard:max-line-length" />
+        <error line="87" column="121" source="standard:max-line-length" />
+        <error line="117" column="121" source="standard:max-line-length" />
+        <error line="126" column="121" source="standard:max-line-length" />
+        <error line="135" column="121" source="standard:max-line-length" />
+        <error line="153" column="121" source="standard:max-line-length" />
+        <error line="166" column="120" source="standard:max-line-length" />
+        <error line="173" column="121" source="standard:max-line-length" />
+        <error line="188" column="121" source="standard:max-line-length" />
+        <error line="210" column="121" source="standard:max-line-length" />
+        <error line="234" column="121" source="standard:max-line-length" />
+        <error line="242" column="120" source="standard:max-line-length" />
+        <error line="253" column="121" source="standard:max-line-length" />
+        <error line="263" column="121" source="standard:max-line-length" />
+        <error line="276" column="120" source="standard:max-line-length" />
+        <error line="295" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/androidTest/java/com/yazan/jetoverlay/OverlayGeometryTest.kt">
+        <error line="40" column="121" source="standard:max-line-length" />
+        <error line="92" column="121" source="standard:max-line-length" />
+        <error line="103" column="121" source="standard:max-line-length" />
+        <error line="110" column="121" source="standard:max-line-length" />
+        <error line="166" column="121" source="standard:max-line-length" />
+        <error line="192" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/androidTest/java/com/yazan/jetoverlay/OverlayPayloadTest.kt">
+        <error line="29" column="120" source="standard:max-line-length" />
+        <error line="52" column="121" source="standard:max-line-length" />
+        <error line="57" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/androidTest/java/com/yazan/jetoverlay/OverlayServiceLifecycleTest.kt">
+        <error line="66" column="121" source="standard:max-line-length" />
+        <error line="79" column="120" source="standard:max-line-length" />
+        <error line="83" column="121" source="standard:max-line-length" />
+        <error line="104" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/androidTest/java/com/yazan/jetoverlay/OverlaySmokeTest.kt">
+        <error line="26" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/androidTest/java/com/yazan/jetoverlay/OverlayTestRule.kt">
+        <error line="98" column="121" source="standard:max-line-length" />
+        <error line="195" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/androidTest/java/com/yazan/jetoverlay/OverlayWindowTest.kt">
+        <error line="35" column="121" source="standard:max-line-length" />
+        <error line="56" column="121" source="standard:max-line-length" />
+        <error line="74" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/main/java/com/yazan/jetoverlay/api/OverlayNotificationConfig.kt">
+        <error line="55" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/main/java/com/yazan/jetoverlay/internal/DismissTargetView.kt">
+        <error line="51" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/main/java/com/yazan/jetoverlay/internal/OverlayPlacement.kt">
+        <error line="86" column="120" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/main/java/com/yazan/jetoverlay/internal/OverlayPlatform.kt">
+        <error line="66" column="121" source="standard:max-line-length" />
+        <error line="82" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/main/java/com/yazan/jetoverlay/internal/PositionStore.kt">
+        <error line="9" column="120" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/main/java/com/yazan/jetoverlay/internal/WindowSizing.kt">
+        <error line="12" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/main/java/com/yazan/jetoverlay/service/DismissTarget.kt">
+        <error line="43" column="121" source="standard:max-line-length" />
+        <error line="146" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/main/java/com/yazan/jetoverlay/service/OverlayService.kt">
+        <error line="430" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/test/java/com/yazan/jetoverlay/api/OverlaySdkTest.kt">
+        <error line="128" column="121" source="standard:max-line-length" />
+        <error line="134" column="121" source="standard:max-line-length" />
+        <error line="484" column="120" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/test/java/com/yazan/jetoverlay/internal/DismissGeometryTest.kt">
+        <error line="168" column="121" source="standard:max-line-length" />
+        <error line="176" column="121" source="standard:max-line-length" />
+        <error line="177" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/test/java/com/yazan/jetoverlay/internal/DockAndMagnetTest.kt">
+        <error line="15" column="120" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/test/java/com/yazan/jetoverlay/internal/OverlayPlacementTest.kt">
+        <error line="39" column="121" source="standard:max-line-length" />
+        <error line="51" column="121" source="standard:max-line-length" />
+        <error line="65" column="121" source="standard:max-line-length" />
+        <error line="128" column="121" source="standard:max-line-length" />
+        <error line="133" column="121" source="standard:max-line-length" />
+        <error line="204" column="121" source="standard:max-line-length" />
+        <error line="209" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="jetoverlay/src/test/java/com/yazan/jetoverlay/internal/OverlayRegistryTest.kt">
+        <error line="34" column="121" source="standard:max-line-length" />
+        <error line="250" column="121" source="standard:max-line-length" />
+    </file>
+</baseline>

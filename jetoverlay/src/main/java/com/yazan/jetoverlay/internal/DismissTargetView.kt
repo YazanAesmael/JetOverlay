@@ -4,23 +4,24 @@ import android.content.Context
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yazan.jetoverlay.R
 import com.yazan.jetoverlay.api.OverlaySdk
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -60,10 +61,10 @@ internal class DismissTargetView(context: Context) : OverlayViewWrapper(context)
                     .clip(CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = config.icon ?: Icons.Filled.Close,
-                    contentDescription = "Dismiss Overlay",
-                    tint = config.iconColor,
+                Image(
+                    imageVector = config.icon ?: CloseGlyph,
+                    contentDescription = stringResource(R.string.jetoverlay_dismiss_target),
+                    colorFilter = ColorFilter.tint(config.iconColor),
                     modifier = Modifier
                         .padding(12.dp)
                         .fillMaxSize()

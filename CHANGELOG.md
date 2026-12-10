@@ -2,7 +2,19 @@
 
 All notable changes to JetOverlay are listed here. Versions follow the Git tags (no `v` prefix).
 
-## Unreleased
+## 2.0.0 (not released yet)
+
+### Upgrading from 1.x
+
+Code compiled against 1.2.x keeps working: every public class, method and constructor of 1.2.2 is still there. Some behaviour changed on purpose; check these when you upgrade:
+
+- **Window sizes are real dp.** `OverlayConfig.width` and `height` used to be applied as pixels. Fixed-size windows come out larger on most phones (see Changed).
+- **Overlays stay on screen.** An overlay shown or dropped off screen is moved inside the safe area. Set `OverlayPositionConfig(keepOnScreen = false)` for the old freedom (at least 48 dp then stays visible).
+- **The drag-to-dismiss zone is in dp** and measured where the target is drawn: a drop dismisses when the overlay's centre is within 88 dp of the target's centre (`catchRadius`).
+- **The service is not restarted** by Android after your app's process dies, and stops as soon as no overlay is left.
+- **The notification** has a Stop action that hides every overlay, and tapping it opens your app.
+- **Dependencies:** the library no longer brings AppCompat, Material Components, Compose Material 3 or the Material icons. Add them to your app if it uses them.
+- **From 1.1.x:** `OverlayDismissConfig.enabled` was renamed `deleteEnabled` in 1.2, and `dragEnabled` was added.
 
 ### Added
 - `OverlaySdk.update(id, payload)` gives an overlay that is on screen a new payload. It returns `false` if no overlay with that id is active.
@@ -24,6 +36,9 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - `OverlayLimitConfig`, passed to `initialize(limitConfig = ...)`: at most `maxOverlays` at once, refusing new ones with `OverlayFailureReason.LIMIT_REACHED` or replacing the oldest.
 - `OverlayPositionConfig.rememberPositions` saves each overlay's position on the device, and `OverlaySdk.clearSavedPositions(context, id)` forgets them.
 - The public API is recorded in `jetoverlay/api/jetoverlay.api` and checked by `./gradlew check`; the library is built in Kotlin's explicit API mode.
+- `./gradlew kotlinStyle` runs ktlint and detekt, and `./gradlew check` includes it; `./gradlew ktlintFormat` fixes what ktlint can.
+- **Accessibility:** each draggable overlay has the accessibility actions "Dismiss" (when the dismiss target is enabled) and "Move left", "Move right", "Move up" and "Move down", so TalkBack users can dismiss and move overlays without dragging. With docking, moving left or right goes to that edge. An overlay's content is one accessibility node; buttons inside it stay separately focusable.
+- Every text the library shows is a string resource (`jetoverlay_*`), with a German translation. Apps can translate or replace any of them in their own resources.
 
 ### Changed
 - **Behaviour change: `OverlayConfig.width` and `height` are now real dp.** They used to be applied as pixels, so `200.dp` gave a 200 px window (about 76 dp on a 420 dpi phone). Windows with a fixed size now come out larger on most phones; if you tuned the numbers to the old behaviour, divide them by the screen density (for example `76.dp` instead of `200.dp` on a 420 dpi device).
@@ -37,7 +52,11 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - An animation of an overlay's position stops when the overlay is removed or the service stops.
 - Overlay windows are added with a window context for overlays on Android 11+, so their size and density follow the display.
 - Library diagnostics go to Logcat under the tag `JetOverlay` instead of `printStackTrace()`.
-- Internal refactor: the drag-to-dismiss maths and the active-overlay bookkeeping moved out of `OverlayService` into small classes so they can be tested.
+- `OverlayNotificationConfig`'s `title`, `message` and `channelName` default to empty, which uses the library's string resources: the same English texts as before, now translatable.
+- The library no longer adds R8 keep rules to apps. It uses no reflection, and its service is kept through the manifest, so apps' R8 can remove and shorten the parts of the library they do not use.
+- **Smaller footprint:** the library no longer depends on AppCompat, Material Components, Compose Material 3 or the Material icon libraries. It now uses only Compose runtime, UI, foundation and animation, Lifecycle and SavedState. An app that used any of the removed libraries without declaring them itself must now add them. The dismiss target's default X is drawn by the library and looks almost the same.
+- An overlay that sizes itself to its content stays invisible until it has been laid out and placed with its real size, so it no longer shows for a moment in the wrong place (for example fully on screen before it docks).
+- Internal refactor: the drag-to-dismiss maths, the active-overlay bookkeeping, the window positions, moving windows, the dismiss target, the gestures and the notification moved out of `OverlayService` into small classes, each with one job.
 
 ### Fixed
 - Showing an overlay again with the same id now re-renders it with the new payload, as documented. The payload used to be read only once.
@@ -51,4 +70,5 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - Dropping an overlay on the dismiss target now dismisses it where the target is drawn. The drop used to be compared with a point about 240 px below the visible target on a typical phone (the overlay's window coordinates were compared with screen coordinates), so it often missed.
 - Overlay windows now set `FLAG_NOT_TOUCH_MODAL`, so touches outside an overlay always reach the app below.
 - Tapping the service notification did nothing. It now opens the app (or `contentIntent`).
+- On Android 13+, overlays now follow a language the user chose for the app alone (per-app language). Overlay windows are added with a window context, which took its language from the device, so the library's texts and `stringResource` in overlay content were in the device's language.
 - KDoc now matches the behaviour (the service stops after the last overlay is hidden; `initialize()` may be called again; the default dismiss icon is an X; the default notification icon).

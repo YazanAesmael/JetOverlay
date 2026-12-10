@@ -31,6 +31,12 @@ internal object OverlayDefaults {
      */
     val MIN_GRABBABLE = 48.dp
 
+    /**
+     * How far an accessibility "Move" action moves an overlay: big enough to see the move, small enough to place the
+     * overlay with a few steps.
+     */
+    val NUDGE_STEP = 64.dp
+
     /** How long an overlay dropped partly off screen takes to slide back into view. */
     const val SNAP_BACK_DURATION_MS = 200L
 

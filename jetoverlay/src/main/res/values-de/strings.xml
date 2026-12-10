@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jetoverlay_notification_stop">Beenden</string>
+    <string name="jetoverlay_notification_title">Overlay aktiv</string>
+    <string name="jetoverlay_notification_message">Tippen, um aktive Overlays zu verwalten</string>
+    <string name="jetoverlay_notification_channel">Overlay-Dienst</string>
+    <string name="jetoverlay_dismiss_target">Overlay schließen</string>
+    <string name="jetoverlay_action_dismiss">Schließen</string>
+    <string name="jetoverlay_action_move_left">Nach links verschieben</string>
+    <string name="jetoverlay_action_move_right">Nach rechts verschieben</string>
+    <string name="jetoverlay_action_move_up">Nach oben verschieben</string>
+    <string name="jetoverlay_action_move_down">Nach unten verschieben</string>
+</resources>

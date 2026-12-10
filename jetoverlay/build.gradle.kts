@@ -49,7 +49,10 @@ android {
 
         compilerOptions {
             jvmTarget = JvmTarget.JVM_18
-            freeCompilerArgs.add("-XXLanguage:+PropertyParamAnnotationDefaultTargetMode")
+            // An annotation on a constructor property (such as @DrawableRes on OverlayNotificationConfig.iconResId)
+            // applies to the parameter and the property, the rule Kotlin is moving to; this makes it explicit and
+            // silences the warning about the change.
+            freeCompilerArgs.add("-Xannotation-default-target=param-property")
         }
     }
 
@@ -77,23 +80,20 @@ afterEvaluate {
 }
 
 dependencies {
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.material)
+    // Only what the library's code uses. Compose types appear in the public API (Dp, Color, ImageVector and the
+    // composable content), so Compose UI and runtime are api; the rest stays an implementation detail.
+    api(platform(libs.androidx.compose.bom))
+    api(libs.androidx.compose.runtime)
+    api(libs.androidx.ui)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.animation)
+    implementation(libs.androidx.annotation)
 
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.ui)
-    implementation(libs.androidx.ui.graphics)
-    implementation(libs.androidx.material3)
-    implementation(libs.androidx.ui.tooling.preview)
-
-    implementation(libs.androidx.material.icons.core)
-    implementation(libs.androidx.material.icons.extended)
-
-    // Required for OverlayViewWrapper (Lifecycle & SavedState integration)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.ktx)
-    implementation(libs.androidx.savedstate.ktx)
+    // The lifecycle, ViewModel store and saved state that OverlayViewWrapper gives each overlay window.
+    implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel)
+    implementation(libs.androidx.savedstate)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

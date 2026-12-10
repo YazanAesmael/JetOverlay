@@ -2,7 +2,6 @@ package com.yazan.jetoverlay
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color as AndroidColor
 import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.Surface
@@ -26,6 +25,7 @@ import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import org.junit.runners.model.Statement
 import kotlin.math.roundToInt
+import android.graphics.Color as AndroidColor
 
 /** Phase 4 features on a real device: docking, magnet, target colours, haptics, limit, remembered positions. */
 @RunWith(AndroidJUnit4::class)

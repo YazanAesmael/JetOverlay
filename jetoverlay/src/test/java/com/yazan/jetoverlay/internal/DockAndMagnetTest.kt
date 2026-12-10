@@ -41,8 +41,8 @@ class DockAndMagnetTest {
 
     @Test
     fun withPeekOnlyThePeekStaysOnScreen() {
-        assertEquals(-50, dock(x = 100, peek = 150).x)       // 150 of 200 px visible on the left
-        assertEquals(850, dock(x = 700, peek = 150).x)       // 150 visible on the right
+        assertEquals(-50, dock(x = 100, peek = 150).x) // 150 of 200 px visible on the left
+        assertEquals(850, dock(x = 700, peek = 150).x) // 150 visible on the right
         assertEquals(-50, dock(x = 100, peek = 150, margin = 40).x) // margin is not used with peek
     }
 
@@ -123,7 +123,7 @@ class DockAndMagnetTest {
     @Test
     fun theMagnetPullsADropIntoTheCatchRadius() {
         val geometry = DismissGeometry(catchRadius = 231f, pullRadius = 394f) // 88 and 150 dp at 2.625
-        val centre = PixelPoint(target.x, target.y - 260f)                     // just outside the catch radius
+        val centre = PixelPoint(target.x, target.y - 260f) // just outside the catch radius
         assertTrue(!geometry.evaluate(centre.x, centre.y, target.x, target.y).isOver)
         val pulled = OverlayPlacement.magnet(centre, target, radius = 394f, strength = 0.5f)
         assertTrue(geometry.evaluate(pulled.x, pulled.y, target.x, target.y).isOver)
