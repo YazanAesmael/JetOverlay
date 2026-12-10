@@ -17,9 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yazan.jetoverlay.R
 import com.yazan.jetoverlay.api.OverlaySdk
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -61,7 +63,7 @@ internal class DismissTargetView(context: Context) : OverlayViewWrapper(context)
             ) {
                 Image(
                     imageVector = config.icon ?: CloseGlyph,
-                    contentDescription = "Dismiss Overlay",
+                    contentDescription = stringResource(R.string.jetoverlay_dismiss_target),
                     colorFilter = ColorFilter.tint(config.iconColor),
                     modifier = Modifier
                         .padding(12.dp)

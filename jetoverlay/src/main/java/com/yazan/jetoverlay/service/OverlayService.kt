@@ -20,9 +20,11 @@ import android.view.View
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
+import androidx.annotation.StringRes
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,8 +33,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import com.yazan.jetoverlay.R
 import com.yazan.jetoverlay.api.OverlayDockConfig
+import com.yazan.jetoverlay.api.OverlayFailureReason
+import com.yazan.jetoverlay.api.OverlayPosition
 import com.yazan.jetoverlay.api.OverlayRotationBehavior
 import com.yazan.jetoverlay.api.OverlaySdk
 import com.yazan.jetoverlay.internal.DismissFeedback
@@ -43,8 +51,6 @@ import com.yazan.jetoverlay.internal.DragTracker
 import com.yazan.jetoverlay.internal.InlineContent
 import com.yazan.jetoverlay.internal.OverlayDefaults
 import com.yazan.jetoverlay.internal.OverlayDisplay
-import com.yazan.jetoverlay.api.OverlayFailureReason
-import com.yazan.jetoverlay.api.OverlayPosition
 import com.yazan.jetoverlay.internal.OverlayPlacement
 import com.yazan.jetoverlay.internal.OverlayRegistry
 import com.yazan.jetoverlay.internal.OverlayViewWrapper
@@ -58,6 +64,7 @@ import com.yazan.jetoverlay.internal.SavedPosition
 import com.yazan.jetoverlay.internal.ScreenGeometry
 import com.yazan.jetoverlay.internal.WindowSizing
 import com.yazan.jetoverlay.internal.checkMainThread
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -579,8 +586,12 @@ public class OverlayService : Service() {
                 }
             }
 
+            // One accessibility node for the overlay, with actions that do what the gestures do: users of TalkBack
+            // and other services can dismiss or move it without dragging. Interactive children stay focusable.
+            val actions = accessibilityActions(window, dragEnabled)
             Box(
                 modifier = dragModifier
+                    .semantics(mergeDescendants = true) { if (actions.isNotEmpty()) customActions = actions }
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
@@ -621,6 +632,64 @@ public class OverlayService : Service() {
             viewWrapper.destroy()
             OverlaySdk.reportFailure(id, data, OverlayFailureReason.forWindowAdd(e), e)
         }
+    }
+
+    /**
+     * The accessibility actions for [window]: "Dismiss" when the user could dismiss it by dragging it to the target,
+     * and a move in each direction when it can be dragged.
+     */
+    @Composable
+    private fun accessibilityActions(window: OverlayWindow, dragEnabled: Boolean): List<CustomAccessibilityAction> {
+        if (!dragEnabled) return emptyList()
+        val dismiss = stringResource(R.string.jetoverlay_action_dismiss)
+        val labels = Nudge.entries.associateWith { stringResource(it.label) }
+        return remember(window, dismiss, labels) {
+            buildList {
+                if (OverlaySdk.dismissConfig.deleteEnabled) {
+                    add(CustomAccessibilityAction(dismiss) {
+                        if (windows[window.id] !== window || stopped) return@CustomAccessibilityAction false
+                        haptic(window.view, Haptic.DISMISSED)
+                        OverlaySdk.dismissByUser(window.id)
+                        true
+                    })
+                }
+                Nudge.entries.forEach { nudge ->
+                    add(CustomAccessibilityAction(labels.getValue(nudge)) { nudge(window, nudge) })
+                }
+            }
+        }
+    }
+
+    /**
+     * Moves [window] one step in [direction], as the position config allows; with docking, left and right move it to
+     * that edge. Returns whether it was moved.
+     */
+    private fun nudge(window: OverlayWindow, direction: Nudge): Boolean {
+        if (stopped || windows[window.id] !== window || draggingId == window.id) return false
+        val (width, height) = sizeOf(window)
+        val area = windowArea()
+        val step = (OverlayDefaults.NUDGE_STEP.value * geometry.density).roundToInt()
+        val docked = activeDock() != null
+        val x = window.params.x
+        val y = window.params.y
+        val (wantedX, wantedY) = when (direction) {
+            Nudge.LEFT -> (if (docked) area.left - width else x - step) to y
+            Nudge.RIGHT -> (if (docked) area.right else x + step) to y
+            Nudge.UP -> x to y - step
+            Nudge.DOWN -> x to y + step
+        }
+        window.snapBack?.cancel()
+        val target = restingPosition(wantedX, wantedY, width, height)
+        if (target.x == x && target.y == y) return false
+        animateTo(window, target)
+        return true
+    }
+
+    private enum class Nudge(@StringRes val label: Int) {
+        LEFT(R.string.jetoverlay_action_move_left),
+        RIGHT(R.string.jetoverlay_action_move_right),
+        UP(R.string.jetoverlay_action_move_up),
+        DOWN(R.string.jetoverlay_action_move_down),
     }
 
     /**
@@ -918,7 +987,7 @@ public class OverlayService : Service() {
 
         val channel = NotificationChannel(
             config.channelId,
-            config.channelName,
+            config.channelName.ifEmpty { getString(R.string.jetoverlay_notification_channel) },
             NotificationManager.IMPORTANCE_LOW
         )
         manager.createNotificationChannel(channel)
@@ -947,8 +1016,8 @@ public class OverlayService : Service() {
         contentIntent?.let { builder.setContentIntent(it) }
 
         return builder
-            .setContentTitle(config.title)
-            .setContentText(config.message)
+            .setContentTitle(config.title.ifEmpty { getString(R.string.jetoverlay_notification_title) })
+            .setContentText(config.message.ifEmpty { getString(R.string.jetoverlay_notification_message) })
             .setSmallIcon(smallIcon)
             .addAction(stopAction)
             .build()

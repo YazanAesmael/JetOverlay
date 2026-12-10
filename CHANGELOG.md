@@ -24,6 +24,8 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - `OverlayLimitConfig`, passed to `initialize(limitConfig = ...)`: at most `maxOverlays` at once, refusing new ones with `OverlayFailureReason.LIMIT_REACHED` or replacing the oldest.
 - `OverlayPositionConfig.rememberPositions` saves each overlay's position on the device, and `OverlaySdk.clearSavedPositions(context, id)` forgets them.
 - The public API is recorded in `jetoverlay/api/jetoverlay.api` and checked by `./gradlew check`; the library is built in Kotlin's explicit API mode.
+- **Accessibility:** each draggable overlay has the accessibility actions "Dismiss" (when the dismiss target is enabled) and "Move left", "Move right", "Move up" and "Move down", so TalkBack users can dismiss and move overlays without dragging. With docking, moving left or right goes to that edge. An overlay's content is one accessibility node; buttons inside it stay separately focusable.
+- Every text the library shows is a string resource (`jetoverlay_*`), with a German translation. Apps can translate or replace any of them in their own resources.
 
 ### Changed
 - **Behaviour change: `OverlayConfig.width` and `height` are now real dp.** They used to be applied as pixels, so `200.dp` gave a 200 px window (about 76 dp on a 420 dpi phone). Windows with a fixed size now come out larger on most phones; if you tuned the numbers to the old behaviour, divide them by the screen density (for example `76.dp` instead of `200.dp` on a 420 dpi device).
@@ -37,6 +39,7 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - An animation of an overlay's position stops when the overlay is removed or the service stops.
 - Overlay windows are added with a window context for overlays on Android 11+, so their size and density follow the display.
 - Library diagnostics go to Logcat under the tag `JetOverlay` instead of `printStackTrace()`.
+- `OverlayNotificationConfig`'s `title`, `message` and `channelName` default to empty, which uses the library's string resources: the same English texts as before, now translatable.
 - **Smaller footprint:** the library no longer depends on AppCompat, Material Components, Compose Material 3 or the Material icon libraries. It now uses only Compose runtime, UI, foundation and animation, Lifecycle and SavedState. An app that used any of the removed libraries without declaring them itself must now add them. The dismiss target's default X is drawn by the library and looks almost the same.
 - Internal refactor: the drag-to-dismiss maths and the active-overlay bookkeeping moved out of `OverlayService` into small classes so they can be tested.
 
