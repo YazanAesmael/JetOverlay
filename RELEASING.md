@@ -21,15 +21,20 @@ JetOverlay is published through [JitPack](https://jitpack.io/#YazanAesmael/JetOv
    ```
 
    The first request starts the build and can take a few minutes; repeat it until it answers 200, or ask `https://jitpack.io/api/builds/com.github.YazanAesmael/JetOverlay/abcdef1234` until its `status` is `ok`. The log must say `BUILD SUCCESSFUL`. Download `JetOverlay-abcdef1234.aar` from the same folder and check that it contains the classes you expect.
-4. **Only then tag that commit and publish the release:**
+4. **Only then tag that commit:**
 
    ```bash
    git tag -a 2.0.0 -m 2.0.0 <merge-commit>
    git push origin 2.0.0
-   gh release create 2.0.0 --verify-tag --latest --title 2.0.0 --notes-file <notes>
    ```
 
-   Tags have no `v` prefix. The release notes are the version's CHANGELOG section.
+   Tags have no `v` prefix. Pushing the tag starts the [release workflow](.github/workflows/publish-release.yml): it runs `./gradlew check`, builds the demo app signed with the demo key, and creates the GitHub release with `jetoverlay-demo-2.0.0.apk` attached. When it has finished, replace the generated notes with the version's CHANGELOG section:
+
+   ```bash
+   gh release edit 2.0.0 --notes-file <notes>
+   ```
+
+   The workflow needs the repository secrets `DEMO_KEYSTORE_BASE64`, `DEMO_KEYSTORE_PASSWORD` and `DEMO_KEY_ALIAS` (the keystore, base64-encoded, its password and the key's alias). Without them it stops before creating the release; add them and re-run the workflow.
 5. **Check the tag on JitPack** the same way, with `2.0.0` in place of the hash, and try the install line from the README in an empty project.
 
 ## If the JitPack build fails

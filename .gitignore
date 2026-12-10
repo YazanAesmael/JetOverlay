@@ -11,6 +11,8 @@
 local.properties
 *.iml
 *.jks
+*.keystore
+*.p12
 .DS_Store
 ROADMAP.md
 

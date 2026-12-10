@@ -23,6 +23,7 @@ Code compiled against 1.2.x keeps working: every public class, method and constr
 - Instrumented smoke tests that show and hide real overlays on a device, for the library and the demo app.
 - `./gradlew checkAll` runs every test (unit tests and lint, then the instrumented tests on a connected device).
 - `jitpack.yml` pins JitPack to JDK 21, the JDK the project is built with.
+- Each GitHub release has the demo app attached as an APK (`jetoverlay-demo-<version>.apk`), signed with the demo key. The release workflow runs `./gradlew check` before building it.
 - `OverlayPositionConfig`, passed to `OverlaySdk.initialize(positionConfig = ...)`: `keepOnScreen` (default `true`) keeps overlays inside the screen's safe area, and `onRotation` chooses between keeping each overlay's relative place (default) and moving it back to its initial position when the screen rotates or changes size.
 - `OverlayDismissConfig.catchRadius`, `feedbackRadius` and `bottomMargin`, in dp, to tune the drag-to-dismiss target.
 - `OverlaySdk.events`: `Shown`, `Failed` (with an `OverlayFailureReason`), `Dismissed` (with `byUser`) and `Moved`.

@@ -5,6 +5,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// The demo APK attached to each GitHub release is signed with the demo key, which the release workflow reads from
+// the repository's secrets. Without it (a local build, JitPack), the release build is signed with the debug key.
+val demoKeystore: String? = providers.environmentVariable("DEMO_KEYSTORE_PATH").orNull
+
 android {
     namespace = "com.yazan.jetoverlay.app"
     compileSdk = 36
@@ -21,13 +25,24 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (demoKeystore != null) {
+            create("demo") {
+                storeFile = file(demoKeystore)
+                // A PKCS12 keystore (keytool's default) has one password for the store and the key.
+                storePassword = providers.environmentVariable("DEMO_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("DEMO_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("DEMO_KEYSTORE_PASSWORD").get()
+            }
+        }
+    }
+
     buildTypes {
         release {
             // Shrunk and obfuscated with R8 like a real app's release, so the library is checked under R8 too.
-            // Signed with the debug key so it can be installed for that check; the demo is never published.
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (demoKeystore != null) "demo" else "debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
