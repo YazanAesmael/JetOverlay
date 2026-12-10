@@ -112,6 +112,14 @@ internal object OverlayPlacement {
     fun estimatedOrigin(geometry: ScreenGeometry): PixelPosition = PixelPosition(geometry.safe.left, geometry.safe.top)
 
     /**
+     * Whether a measured [origin] can be right: window space starts at the screen's top-left corner or, clear of the
+     * system bars and the cutout, at the safe area's, never further in. A window measured before the system has
+     * applied its last move reports its old place, which gives an origin outside this range.
+     */
+    fun isPlausibleOrigin(origin: PixelPosition, geometry: ScreenGeometry): Boolean =
+        origin.x in geometry.screen.left..geometry.safe.left && origin.y in geometry.screen.top..geometry.safe.top
+
+    /**
      * Where a window rests when docking is on: against the side edge of [area] nearer its centre. With [peek], all but
      * [peek] pixels of it hide past that edge ([peek] is raised to [minVisible], so it can always be grabbed again);
      * otherwise it is fully inside, [margin] pixels from the edge. Vertically the usual rules apply (see [constrain]).

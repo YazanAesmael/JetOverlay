@@ -43,7 +43,9 @@ public fun interface OverlayContentFactory {
     /**
      * Composable content for the overlay.
      *
-     * @param modifier A [Modifier] provided by the SDK; apply it to the root layout of your content. Dragging is
+     * @param modifier A [Modifier] provided by the SDK; apply it to the root layout of your content, or to the element
+     * users tap if that is not the root. It carries the overlay's accessibility actions ([overlayAccessibility]), so
+     * TalkBack offers them on that element; add your own with `modifier.overlayAccessibility(actions)`. Dragging is
      * handled by the SDK around your content and does not depend on it.
      * @param id The unique identifier of the overlay being rendered.
      * @param payload The overlay's current payload, from [OverlaySdk.show] or [OverlaySdk.update]. Your content

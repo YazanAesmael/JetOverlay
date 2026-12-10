@@ -1,3 +1,8 @@
+public final class com/yazan/jetoverlay/api/OverlayAccessibilityKt {
+	public static final fun overlayAccessibility (Landroidx/compose/ui/Modifier;Ljava/util/List;)Landroidx/compose/ui/Modifier;
+	public static synthetic fun overlayAccessibility$default (Landroidx/compose/ui/Modifier;Ljava/util/List;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
+}
+
 public final class com/yazan/jetoverlay/api/OverlayConfig {
 	public static final field $stable I
 	public synthetic fun <init> (Ljava/lang/String;IIFFILkotlin/jvm/internal/DefaultConstructorMarker;)V

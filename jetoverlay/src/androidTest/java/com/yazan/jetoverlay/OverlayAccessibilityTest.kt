@@ -8,6 +8,12 @@ import android.os.Build
 import android.os.LocaleList
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yazan.jetoverlay.api.OverlayConfig
@@ -16,6 +22,7 @@ import com.yazan.jetoverlay.api.OverlayDockConfig
 import com.yazan.jetoverlay.api.OverlayEvent
 import com.yazan.jetoverlay.api.OverlayPositionConfig
 import com.yazan.jetoverlay.api.OverlaySdk
+import com.yazan.jetoverlay.api.overlayAccessibility
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -172,7 +179,72 @@ class OverlayAccessibilityTest {
         }
     }
 
+    @Test
+    fun anOverlayUsersCanTapIsOneStopWithItsClickAndTheOverlaysActions() = rule.with {
+        // The test factory draws a clickable box and applies the factory's modifier to it.
+        show("tappable", 100, 700)
+        overlays.waitForWindow("tappable")
+        actionLabels()
+        val stops = focusStops(overlayRoots())
+        assertEquals("one stop for TalkBack", 1, stops.size)
+        val stop = stops.single()
+        assertTrue("the stop is the element users tap", stop.isClickable)
+        assertEquals(listOf(dismiss) + moves, stop.actionList.mapNotNull { it.label?.toString() })
+    }
+
+    @Test
+    fun yourOwnActionsAreOfferedWithTheOverlaysActions() = rule.with {
+        var opened = 0
+        overlays.onMain {
+            OverlaySdk.show(overlays.context, OverlayConfig(id = "chat", initialX = 100, initialY = 700)) {
+                val open = listOf(CustomAccessibilityAction("Open chat") { opened++; true })
+                Box(Modifier.size(64.dp).overlayAccessibility(open).clickable { }) { BasicText("Sam") }
+            }
+        }
+        overlays.waitUntil("overlay in the accessibility tree") { focusStops(overlayRoots()).isNotEmpty() }
+        assertEquals(listOf("Open chat", dismiss) + moves, actionLabels())
+        assertEquals("one stop for TalkBack", 1, focusStops(overlayRoots()).size)
+        perform("Open chat")
+        overlays.waitUntil("your action ran") { opened == 1 }
+        assertTrue(OverlaySdk.isOverlayActive("chat"))
+    }
+
+    @Test
+    fun theTextsFollowALanguageChangeWhileTheOverlayIsShowing() = rule.with {
+        assumeTrue("per-app languages need Android 13", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        val locales = overlays.context.getSystemService(LocaleManager::class.java)
+        show("live", 100, 700)
+        overlays.waitForWindow("live")
+        assertEquals(listOf(dismiss) + moves, actionLabels())
+        try {
+            setAppLanguage(locales, LocaleList.forLanguageTags("de"))
+            overlays.waitUntil("actions in German") { labelsIn(overlayRoots()).firstOrNull() == "Schließen" }
+            overlays.waitUntil("notification in German") { notificationTitle() == "Overlay aktiv" }
+        } finally {
+            setAppLanguage(locales, LocaleList.getEmptyLocaleList())
+        }
+        overlays.waitUntil("actions in the device's language again") {
+            labelsIn(overlayRoots()) == listOf(dismiss) + moves
+        }
+        assertTrue(OverlaySdk.isOverlayActive("live"))
+    }
+
+    private fun notificationTitle(): String? = overlays.context.getSystemService(NotificationManager::class.java)
+        .activeNotifications.firstOrNull { it.id == 101 }
+        ?.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+
     // --- The accessibility tree, as an accessibility service sees it ---
+
+    /** The nodes TalkBack stops on: focusable for a screen reader, or focusable at all. */
+    private fun focusStops(roots: List<AccessibilityNodeInfo>): List<AccessibilityNodeInfo> {
+        val found = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo) {
+            if (node.isScreenReaderFocusable || node.isFocusable) found += node
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::visit)
+        }
+        roots.forEach(::visit)
+        return found
+    }
 
     /** The roots of this app's overlay windows in the accessibility tree. */
     private fun overlayRoots(): List<AccessibilityNodeInfo> {

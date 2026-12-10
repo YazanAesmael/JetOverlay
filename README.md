@@ -288,7 +288,29 @@ With `REJECT` (the default `whenFull`), a show over the limit sends `OverlayEven
 
 ### 8. Accessibility and translations
 
-Every draggable overlay is one node for TalkBack and other accessibility services, with actions that do what the gestures do: **Dismiss** (when the dismiss target is on; sends `Dismissed` with `byUser = true`) and **Move left**, **Move right**, **Move up** and **Move down**. A move goes 64 dp, kept on screen as configured; with docking, left and right move the overlay to that edge. Buttons and other interactive elements inside your content stay separately focusable, and the text inside it is read as the overlay's description. Add `Modifier.semantics { contentDescription = "..." }` to your content to describe it in your own words.
+Every draggable overlay offers accessibility actions that do what the gestures do: **Dismiss** (when the dismiss target is on; sends `Dismissed` with `byUser = true`) and **Move left**, **Move right**, **Move up** and **Move down**. A move goes 64 dp, kept on screen as configured; with docking, left and right move the overlay to that edge. The text inside the overlay is read as its description; add `Modifier.semantics { contentDescription = "..." }` to describe it in your own words.
+
+For TalkBack, each overlay should be one stop that offers everything. `Modifier.overlayAccessibility()` puts the overlay's actions on the element it is applied to, together with your own:
+
+```kotlin
+OverlaySdk.show(context, OverlayConfig(id = "chat", initialX = 0, initialY = 600)) {
+    val openChat = CustomAccessibilityAction("Open chat") { openChat(); true }
+    Box(
+        Modifier
+            .size(56.dp)
+            .semantics { contentDescription = "Chat with Sam, 2 unread" }
+            .overlayAccessibility(listOf(openChat)) // Open chat, Dismiss, Move left, ...
+            .clickable { openChat() }
+    ) { Avatar() }
+}
+```
+
+* **Content users can tap** (`Card(onClick = ...)`, `Modifier.clickable`): apply `overlayAccessibility()` to that element. Without it, TalkBack offers the tap on the element and the overlay's actions on a separate, unlabelled stop around it.
+* **Content from a factory** needs nothing: the `modifier` passed to your factory already includes `overlayAccessibility()`. Apply it to the element users tap; add your own actions with `modifier.overlayAccessibility(actions)`.
+* **Your own actions**: pass them to `overlayAccessibility(actions)`. Actions set with `Modifier.semantics { customActions = ... }` inside an overlay are not offered by TalkBack.
+* Content that is only text and images needs nothing: the overlay is one stop with its text as the description.
+
+The library's texts and `stringResource` in overlay content follow the app's language, also a language the user picks for the app alone (Android 13+) and a change while overlays are on screen; the notification follows too.
 
 Every text the library shows is a string resource, with English and German built in. To translate one or use your own words, define a string with the same name in your app's resources (for example in `values-fr/strings.xml`):
 
