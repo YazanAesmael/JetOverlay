@@ -28,16 +28,6 @@
     <ID>MaxLineLength:DismissTarget.kt$DismissTarget$val pulled = OverlayPlacement.magnet(centre, centre(), radius * positions.geometry.density, config.magnetStrength)</ID>
     <ID>MaxLineLength:DismissTargetView.kt$DismissTargetView$targetValue = dismissTargetColor(current, config.backgroundColor, config.nearBackgroundColor, config.activeBackgroundColor)</ID>
     <ID>MaxLineLength:DockAndMagnetTest.kt$DockAndMagnetTest$private</ID>
-    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$assertEquals(string(R.string.jetoverlay_notification_message), extras.getCharSequence(Notification.EXTRA_TEXT).toString())</ID>
-    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$assertEquals(string(R.string.jetoverlay_notification_title), extras.getCharSequence(Notification.EXTRA_TITLE).toString())</ID>
-    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "docked", initialX = 0, initialY = 700)) }</ID>
-    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "kept", initialX = 100, initialY = 700)) }</ID>
-    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "spoken", initialX = 100, initialY = 700)) }</ID>
-    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "still", initialX = 100, initialY = 700)) }</ID>
-    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "texts", initialX = 100, initialY = 700)) }</ID>
-    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.waitUntil("docked left again") { overlays.rectOnScreen(window).right - overlays.safeArea().left == px(48) }</ID>
-    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.waitUntil("moved down") { overlays.windowParams(window).let { it.x == 100 + px(64) &amp;&amp; it.y == 700 + px(64) } }</ID>
-    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$val node = nodesWithActions(overlayRoots()).firstOrNull { node -&gt; node.actionList.any { it.label?.toString() == label } }</ID>
     <ID>MaxLineLength:OverlayApiTest.kt$OverlayApiTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "events", initialX = 100, initialY = 300)) }</ID>
     <ID>MaxLineLength:OverlayApiTest.kt$OverlayApiTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "move", initialX = 100, initialY = 300)) }</ID>
     <ID>MaxLineLength:OverlayApiTest.kt$OverlayApiTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "notified", initialX = 100, initialY = 300)) }</ID>

@@ -1,8 +1,12 @@
 package com.yazan.jetoverlay
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.LocaleManager
 import android.app.Notification
 import android.app.NotificationManager
+import android.os.Build
+import android.os.LocaleList
+import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,6 +19,7 @@ import com.yazan.jetoverlay.api.OverlaySdk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.roundToInt
@@ -32,6 +37,18 @@ class OverlayAccessibilityTest {
     private fun px(dp: Int) = (dp * overlays.density).roundToInt()
     private fun string(id: Int) = overlays.context.getString(id)
 
+    private fun show(id: String, x: Int, y: Int) =
+        overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = id, initialX = x, initialY = y)) }
+
+    private fun at(window: View, x: Int, y: Int) =
+        overlays.windowParams(window).let { it.x == x && it.y == y }
+
+    private fun dockedLeft(window: View) =
+        overlays.rectOnScreen(window).right - overlays.safeArea().left == px(48)
+
+    private fun dockedRight(window: View) =
+        overlays.safeArea().right - overlays.rectOnScreen(window).left == px(48)
+
     private val dismiss get() = string(R.string.jetoverlay_action_dismiss)
     private val moves
         get() = listOf(
@@ -43,14 +60,14 @@ class OverlayAccessibilityTest {
 
     @Test
     fun aDraggableOverlayCanBeMovedAndDismissedWithActions() = rule.with {
-        overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "spoken", initialX = 100, initialY = 700)) }
+        show("spoken", 100, 700)
         val window = overlays.waitForWindow("spoken")
         assertEquals(listOf(dismiss) + moves, actionLabels())
 
         perform(string(R.string.jetoverlay_action_move_right))
-        overlays.waitUntil("moved right") { overlays.windowParams(window).let { it.x == 100 + px(64) && it.y == 700 } }
+        overlays.waitUntil("moved right") { at(window, 100 + px(64), 700) }
         perform(string(R.string.jetoverlay_action_move_down))
-        overlays.waitUntil("moved down") { overlays.windowParams(window).let { it.x == 100 + px(64) && it.y == 700 + px(64) } }
+        overlays.waitUntil("moved down") { at(window, 100 + px(64), 700 + px(64)) }
         overlays.waitUntil("move reported") {
             overlays.events.any { it is OverlayEvent.Moved && it.x == 100 + px(64) && it.y == 700 + px(64) }
         }
@@ -65,7 +82,7 @@ class OverlayAccessibilityTest {
     fun withoutTheDismissTargetThereIsNoDismissAction() = rule.with(
         dismissConfig = OverlayDismissConfig(deleteEnabled = false),
     ) {
-        overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "kept", initialX = 100, initialY = 700)) }
+        show("kept", 100, 700)
         overlays.waitForWindow("kept")
         assertEquals(moves, actionLabels())
     }
@@ -74,7 +91,7 @@ class OverlayAccessibilityTest {
     fun anOverlayThatCannotBeDraggedHasNoActions() = rule.with(
         dismissConfig = OverlayDismissConfig(dragEnabled = false),
     ) {
-        overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "still", initialX = 100, initialY = 700)) }
+        show("still", 100, 700)
         overlays.waitForWindow("still")
         // Wait until the overlay's content is in the accessibility tree, then check it has no actions.
         overlays.waitUntil("overlay in the accessibility tree") { overlayRoots().isNotEmpty() }
@@ -86,19 +103,19 @@ class OverlayAccessibilityTest {
     fun withDockingMovingLeftOrRightGoesToThatEdge() = rule.with(
         positionConfig = OverlayPositionConfig(docking = OverlayDockConfig(peek = 48.dp)),
     ) {
-        overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "docked", initialX = 0, initialY = 700)) }
+        show("docked", 0, 700)
         val window = overlays.waitForWindow("docked")
-        overlays.waitUntil("docked left") { overlays.rectOnScreen(window).right - overlays.safeArea().left == px(48) }
+        overlays.waitUntil("docked left") { dockedLeft(window) }
 
         perform(string(R.string.jetoverlay_action_move_right))
-        overlays.waitUntil("docked right") { overlays.safeArea().right - overlays.rectOnScreen(window).left == px(48) }
+        overlays.waitUntil("docked right") { dockedRight(window) }
         perform(string(R.string.jetoverlay_action_move_left))
-        overlays.waitUntil("docked left again") { overlays.rectOnScreen(window).right - overlays.safeArea().left == px(48) }
+        overlays.waitUntil("docked left again") { dockedLeft(window) }
     }
 
     @Test
     fun theNotificationUsesTheLibraryTextsByDefault() = rule.with {
-        overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "texts", initialX = 100, initialY = 700)) }
+        show("texts", 100, 700)
         overlays.waitForWindow("texts")
         val manager = overlays.context.getSystemService(NotificationManager::class.java)
         var notification: Notification? = null
@@ -107,11 +124,52 @@ class OverlayAccessibilityTest {
             notification != null
         }
         val extras = notification!!.extras
-        assertEquals(string(R.string.jetoverlay_notification_title), extras.getCharSequence(Notification.EXTRA_TITLE).toString())
-        assertEquals(string(R.string.jetoverlay_notification_message), extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+        val message = extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertEquals(string(R.string.jetoverlay_notification_title), title)
+        assertEquals(string(R.string.jetoverlay_notification_message), message)
         assertEquals(string(R.string.jetoverlay_notification_stop), notification!!.actions.single().title.toString())
         val channel = manager.getNotificationChannel(notification!!.channelId)
         assertEquals(string(R.string.jetoverlay_notification_channel), channel.name.toString())
+    }
+
+    @Test
+    fun theTextsFollowTheAppsLanguage() = rule.with {
+        assumeTrue("per-app languages need Android 13", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        val locales = overlays.context.getSystemService(LocaleManager::class.java)
+        try {
+            setAppLanguage(locales, LocaleList.forLanguageTags("de"))
+            show("german", 100, 700)
+            overlays.waitForWindow("german")
+            assertEquals(
+                listOf(
+                    "Schließen",
+                    "Nach links verschieben",
+                    "Nach rechts verschieben",
+                    "Nach oben verschieben",
+                    "Nach unten verschieben",
+                ),
+                actionLabels(),
+            )
+            val manager = overlays.context.getSystemService(NotificationManager::class.java)
+            var notification: Notification? = null
+            overlays.waitUntil("service notification posted") {
+                notification = manager.activeNotifications.firstOrNull { it.id == 101 }?.notification
+                notification != null
+            }
+            assertEquals("Overlay aktiv", notification!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+            assertEquals("Beenden", notification!!.actions.single().title.toString())
+        } finally {
+            setAppLanguage(locales, LocaleList.getEmptyLocaleList())
+        }
+    }
+
+    private fun setAppLanguage(manager: LocaleManager, wanted: LocaleList) {
+        overlays.onMain { manager.applicationLocales = wanted }
+        val language = if (wanted.isEmpty) null else wanted[0].language
+        overlays.waitUntil("app language set to ${language ?: "the device's"}") {
+            language == null || overlays.context.resources.configuration.locales[0].language == language
+        }
     }
 
     // --- The accessibility tree, as an accessibility service sees it ---
@@ -153,7 +211,8 @@ class OverlayAccessibilityTest {
     private fun perform(label: String) {
         var done = false
         overlays.waitUntil("action '$label' performed") {
-            val node = nodesWithActions(overlayRoots()).firstOrNull { node -> node.actionList.any { it.label?.toString() == label } }
+            val node = nodesWithActions(overlayRoots())
+                .firstOrNull { node -> node.actionList.any { it.label?.toString() == label } }
             val action = node?.actionList?.first { it.label?.toString() == label }
             done = action != null && node.performAction(action.id)
             done

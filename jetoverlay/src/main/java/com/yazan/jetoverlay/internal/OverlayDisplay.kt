@@ -20,13 +20,19 @@ import androidx.annotation.RequiresApi
  * On Android 11+ this is a window context for overlay windows on the default display. Its size, insets and density
  * follow the display itself, even when the app's own activity is locked to one orientation, and it is the context
  * Android expects windows to be added with. Older versions use the service's context and the real display metrics.
+ *
+ * A window context takes its configuration from the display, so it misses a language the user chose for the app
+ * alone (Android 13+). The views get [context], which adds the app's languages on top of the window context.
  */
 internal class OverlayDisplay(service: Context) {
 
-    /** Add overlay windows, and create their views, with this context. */
-    val context: Context = createWindowContext(service)
+    /** The window context: its window manager adds the windows, and its configuration follows the display. */
+    private val windowContext: Context = createWindowContext(service)
 
-    val windowManager: WindowManager = context.getSystemService(WindowManager::class.java)
+    /** Create overlay views with this context: the window context, in the app's own languages. */
+    val context: Context = withAppLanguages(windowContext, service)
+
+    val windowManager: WindowManager = windowContext.getSystemService(WindowManager::class.java)
 
     private val displayManager: DisplayManager = service.getSystemService(DisplayManager::class.java)
     private var listener: DisplayManager.DisplayListener? = null
@@ -34,7 +40,7 @@ internal class OverlayDisplay(service: Context) {
 
     /** The display's size, safe area and density right now. */
     fun geometry(): ScreenGeometry {
-        val density = context.resources.displayMetrics.density
+        val density = windowContext.resources.displayMetrics.density
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) geometryApi30(density) else legacyGeometry(density)
     }
 
@@ -97,7 +103,7 @@ internal class OverlayDisplay(service: Context) {
             @Deprecated("Deprecated in Java")
             override fun onLowMemory() = Unit
         }
-        context.registerComponentCallbacks(newCallbacks)
+        windowContext.registerComponentCallbacks(newCallbacks)
         callbacks = newCallbacks
         val newListener = object : DisplayManager.DisplayListener {
             override fun onDisplayChanged(displayId: Int) {
@@ -114,7 +120,7 @@ internal class OverlayDisplay(service: Context) {
     fun stopListening() {
         listener?.let { displayManager.unregisterDisplayListener(it) }
         listener = null
-        callbacks?.let { context.unregisterComponentCallbacks(it) }
+        callbacks?.let { windowContext.unregisterComponentCallbacks(it) }
         callbacks = null
     }
 
@@ -125,6 +131,18 @@ internal class OverlayDisplay(service: Context) {
                 ?: return service
             return service.createDisplayContext(display)
                 .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+        }
+
+        /**
+         * [windowContext] with the languages of [app] when they differ. Only the locales are overridden, so the rest
+         * of the configuration still follows the window, and the derived context keeps the window's token.
+         */
+        fun withAppLanguages(windowContext: Context, app: Context): Context {
+            val languages = app.resources.configuration.locales
+            val same = windowContext === app || windowContext.resources.configuration.locales == languages
+            if (same) return windowContext
+            val override = Configuration().apply { setLocales(languages) }
+            return windowContext.createConfigurationContext(override)
         }
     }
 }

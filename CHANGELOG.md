@@ -70,4 +70,5 @@ Code compiled against 1.2.x keeps working: every public class, method and constr
 - Dropping an overlay on the dismiss target now dismisses it where the target is drawn. The drop used to be compared with a point about 240 px below the visible target on a typical phone (the overlay's window coordinates were compared with screen coordinates), so it often missed.
 - Overlay windows now set `FLAG_NOT_TOUCH_MODAL`, so touches outside an overlay always reach the app below.
 - Tapping the service notification did nothing. It now opens the app (or `contentIntent`).
+- On Android 13+, overlays now follow a language the user chose for the app alone (per-app language). Overlay windows are added with a window context, which took its language from the device, so the library's texts and `stringResource` in overlay content were in the device's language.
 - KDoc now matches the behaviour (the service stops after the last overlay is hidden; `initialize()` may be called again; the default dismiss icon is an X; the default notification icon).
