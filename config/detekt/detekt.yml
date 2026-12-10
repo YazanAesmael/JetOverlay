@@ -1,0 +1,26 @@
+# detekt settings, on top of detekt's defaults (`./gradlew detekt`). Findings that existed when detekt was added are
+# in baseline.xml; new code must pass.
+style:
+  MaxLineLength:
+    maxLineLength: 120
+  MagicNumber:
+    # Tuning numbers live in OverlayDefaults; tests and the demo use plain numbers on purpose.
+    excludes: ['**/test/**', '**/androidTest/**', '**/app/src/**']
+  ReturnCount:
+    max: 4
+  WildcardImport:
+    active: true
+
+naming:
+  FunctionNaming:
+    # Composable functions are named like types; test names read as sentences.
+    ignoreAnnotated: ['Composable', 'Test']
+
+complexity:
+  LongParameterList:
+    # Public config classes take many parameters with defaults on purpose.
+    constructorThreshold: 16
+    functionThreshold: 8
+    ignoreDefaultParameters: true
+  TooManyFunctions:
+    excludes: ['**/test/**', '**/androidTest/**']

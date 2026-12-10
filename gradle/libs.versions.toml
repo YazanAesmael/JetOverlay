@@ -16,6 +16,8 @@ savedstate = "1.4.0"     # Needed for Overlay wrapper
 lifecycleVm = "2.10.0"    # Needed for Overlay wrapper
 annotation = "1.9.1"
 binaryCompatibilityValidator = "0.18.1"
+ktlint = "1.7.1"
+detekt = "1.23.8"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -53,6 +55,9 @@ androidx-material-icons-extended = { group = "androidx.compose.material", name =
 
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+
+ktlint-cli = { group = "com.pinterest.ktlint", name = "ktlint-cli", version.ref = "ktlint" }
+detekt-cli = { group = "io.gitlab.arturbosch.detekt", name = "detekt-cli", version.ref = "detekt" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

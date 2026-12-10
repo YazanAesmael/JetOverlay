@@ -49,7 +49,10 @@ android {
 
         compilerOptions {
             jvmTarget = JvmTarget.JVM_18
-            freeCompilerArgs.add("-XXLanguage:+PropertyParamAnnotationDefaultTargetMode")
+            // An annotation on a constructor property (such as @DrawableRes on OverlayNotificationConfig.iconResId)
+            // applies to the parameter and the property, the rule Kotlin is moving to; this makes it explicit and
+            // silences the warning about the change.
+            freeCompilerArgs.add("-Xannotation-default-target=param-property")
         }
     }
 

@@ -1,0 +1,118 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:DismissTarget.kt$DismissTarget$view != null &amp;&amp; view.isAttachedToWindow &amp;&amp; view.width &gt; 0 &amp;&amp; view.height &gt; 0</ID>
+    <ID>CyclomaticComplexMethod:OverlayService.kt$OverlayService$private fun addOverlay(id: String, data: OverlaySdk.ActiveOverlay)</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:OverlayTestRule.kt$OverlayTestRule$val (l, t, r, b) = m.destructured</ID>
+    <ID>LongMethod:OverlayControlPanel.kt$@Composable fun OverlayControlPanel(modifier: Modifier = Modifier)</ID>
+    <ID>LongMethod:OverlayControlPanel.kt$@Composable fun OverlayOptionCard( option: OverlayOption, isActive: Boolean, onClick: () -&gt; Unit )</ID>
+    <ID>LongMethod:OverlayService.kt$OverlayService$private fun addOverlay(id: String, data: OverlaySdk.ActiveOverlay)</ID>
+    <ID>LongParameterList:OverlayPlacement.kt$OverlayPlacement$( x: Int, y: Int, width: Int, height: Int, area: PixelArea, peek: Int?, margin: Int, keepOnScreen: Boolean, minVisible: Int, )</ID>
+    <ID>LoopWithTooManyJumpStatements:OverlayTestRule.kt$OverlayTestRule$for</ID>
+    <ID>MagicNumber:CloseGlyph.kt$18f</ID>
+    <ID>MagicNumber:CloseGlyph.kt$6f</ID>
+    <ID>MagicNumber:DismissTargetView.kt$DismissTargetView$300</ID>
+    <ID>MagicNumber:OverlayDismissConfig.kt$OverlayDismissConfig$0x80000000</ID>
+    <ID>MagicNumber:OverlayDismissConfig.kt$OverlayDismissConfig$0xFFE53935</ID>
+    <ID>MagicNumber:OverlayPlacement.kt$OverlayPlacement$0.5f</ID>
+    <ID>MagicNumber:PositionStore.kt$SavedPosition.Companion$3</ID>
+    <ID>MagicNumber:PositionStore.kt$SavedPosition.Companion$4</ID>
+    <ID>MagicNumber:PositionStore.kt$SavedPosition.Companion$5</ID>
+    <ID>MagicNumber:PositionStore.kt$SavedPosition.Companion$6</ID>
+    <ID>MatchingDeclarationName:OverlayHaptics.kt$HapticMoment</ID>
+    <ID>MaxLineLength:DismissGeometryTest.kt$DismissGeometryTest$val geometry = OverlayPlacement.dismissGeometry(catchRadiusDp = 88f, feedbackRadiusDp = 150f, density = density)</ID>
+    <ID>MaxLineLength:DismissGeometryTest.kt$DismissGeometryTest$val inside = geometry.evaluate(targetX + dx * 87f * density, targetY + dy * 87f * density, targetX, targetY)</ID>
+    <ID>MaxLineLength:DismissGeometryTest.kt$DismissGeometryTest$val outside = geometry.evaluate(targetX + dx * 89f * density, targetY + dy * 89f * density, targetX, targetY)</ID>
+    <ID>MaxLineLength:DismissTarget.kt$DismissTarget$rule = OverlayPlacement.dismissGeometry(config.catchRadius.value, config.feedbackRadius.value, positions.geometry.density)</ID>
+    <ID>MaxLineLength:DismissTarget.kt$DismissTarget$val pulled = OverlayPlacement.magnet(centre, centre(), radius * positions.geometry.density, config.magnetStrength)</ID>
+    <ID>MaxLineLength:DismissTargetView.kt$DismissTargetView$targetValue = dismissTargetColor(current, config.backgroundColor, config.nearBackgroundColor, config.activeBackgroundColor)</ID>
+    <ID>MaxLineLength:DockAndMagnetTest.kt$DockAndMagnetTest$private</ID>
+    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$assertEquals(string(R.string.jetoverlay_notification_message), extras.getCharSequence(Notification.EXTRA_TEXT).toString())</ID>
+    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$assertEquals(string(R.string.jetoverlay_notification_title), extras.getCharSequence(Notification.EXTRA_TITLE).toString())</ID>
+    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "docked", initialX = 0, initialY = 700)) }</ID>
+    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "kept", initialX = 100, initialY = 700)) }</ID>
+    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "spoken", initialX = 100, initialY = 700)) }</ID>
+    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "still", initialX = 100, initialY = 700)) }</ID>
+    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "texts", initialX = 100, initialY = 700)) }</ID>
+    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.waitUntil("docked left again") { overlays.rectOnScreen(window).right - overlays.safeArea().left == px(48) }</ID>
+    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$overlays.waitUntil("moved down") { overlays.windowParams(window).let { it.x == 100 + px(64) &amp;&amp; it.y == 700 + px(64) } }</ID>
+    <ID>MaxLineLength:OverlayAccessibilityTest.kt$OverlayAccessibilityTest$val node = nodesWithActions(overlayRoots()).firstOrNull { node -&gt; node.actionList.any { it.label?.toString() == label } }</ID>
+    <ID>MaxLineLength:OverlayApiTest.kt$OverlayApiTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "events", initialX = 100, initialY = 300)) }</ID>
+    <ID>MaxLineLength:OverlayApiTest.kt$OverlayApiTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "move", initialX = 100, initialY = 300)) }</ID>
+    <ID>MaxLineLength:OverlayApiTest.kt$OverlayApiTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "notified", initialX = 100, initialY = 300)) }</ID>
+    <ID>MaxLineLength:OverlayApiTest.kt$OverlayApiTest$overlays.waitUntil("Dismissed by the user") { OverlayEvent.Dismissed("events", byUser = true) in overlays.events }</ID>
+    <ID>MaxLineLength:OverlayApiTest.kt$OverlayApiTest$overlays.waitUntil("Moved event at rest") { OverlayEvent.Moved("move", resting.x, resting.y) in overlays.events }</ID>
+    <ID>MaxLineLength:OverlayDismissConfig.kt$OverlayDismissConfig$*</ID>
+    <ID>MaxLineLength:OverlayDragDisabledTest.kt$OverlayDragDisabledTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "locked", initialX = 100, initialY = 900)) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$// Moves further apart than the Moved throttle: each one is reported, the last too, so the drop adds no new place.</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "dock", initialX = 300, initialY = 600)) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "dock", initialX = 900, initialY = 600)) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "dock", width = 200.dp, height = 80.dp)) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "dragged", initialX = 100, initialY = 600)) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "kept", initialX = 100, initialY = 300)) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "near", initialX = 100, initialY = 300)) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "portrait", initialX = 0, initialY = 600)) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "pulled", initialX = 100, initialY = 300)) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "remembered", initialX = 0, initialY = 0)) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "second", initialX = 300, initialY = 600)) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "sliding", initialX = 0, initialY = 600)) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.rectOnScreen(window).let { it.left &lt; overlays.safeArea().left &amp;&amp; it.right - overlays.safeArea().left == px(48) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.safeArea().let { safe -&gt; safe.width() &gt; safe.height() &amp;&amp; safe.contains(overlays.rectOnScreen(window)) }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$overlays.waitUntil("dismissed by the user") { OverlayEvent.Dismissed("pulled", byUser = true) in overlays.events }</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayFeaturesTest$throw AssertionError("rect ${overlays.rectOnScreen(window)} safe $safe peek $peek touch ($x, $y) events ${overlays.events}", e)</ID>
+    <ID>MaxLineLength:OverlayFeaturesTest.kt$OverlayRuleHolder$current = OverlayTestRule(dismissConfig = dismissConfig, positionConfig = positionConfig, limitConfig = limitConfig)</ID>
+    <ID>MaxLineLength:OverlayGeometryTest.kt$OverlayGeometryTest$"safe ${overlays.safeArea()} moves ${overlays.events.filterIsInstance&lt;com.yazan.jetoverlay.api.OverlayEvent.Moved&gt;().takeLast(4)} "</ID>
+    <ID>MaxLineLength:OverlayGeometryTest.kt$OverlayGeometryTest$assertTrue("but stays grabbable: $hanging", hanging.right - safe.left &gt;= (48 * overlays.density).roundToInt() - 1)</ID>
+    <ID>MaxLineLength:OverlayGeometryTest.kt$OverlayGeometryTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "edge", initialX = 100, initialY = 600)) }</ID>
+    <ID>MaxLineLength:OverlayGeometryTest.kt$OverlayGeometryTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "modal", initialX = 100, initialY = 600)) }</ID>
+    <ID>MaxLineLength:OverlayGeometryTest.kt$OverlayGeometryTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "near", initialX = 100, initialY = 600)) }</ID>
+    <ID>MaxLineLength:OverlayGeometryTest.kt$OverlayGeometryTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "trash", initialX = 100, initialY = 300)) }</ID>
+    <ID>MaxLineLength:OverlayNotificationConfig.kt$OverlayNotificationConfig$)</ID>
+    <ID>MaxLineLength:OverlayPayloadTest.kt$OverlayPayloadTest$OverlaySdk.show(overlays.context, OverlayConfig(id = "fixed", initialX = 0, initialY = 0, width = 160.dp, height = 80.dp))</ID>
+    <ID>MaxLineLength:OverlayPayloadTest.kt$OverlayPayloadTest$OverlaySdk.show(overlays.context, OverlayConfig(id = "fixed", initialX = 50, initialY = 500, width = 100.dp, height = 100.dp))</ID>
+    <ID>MaxLineLength:OverlayPayloadTest.kt$OverlayPayloadTest$overlays.waitUntil("second payload composed", timeoutMs = 3_000) { overlays.composedPayloads["same"] == "second" }</ID>
+    <ID>MaxLineLength:OverlayPlacement.kt$OverlayPlacement$/** The area, in window space, that corresponds to [safeArea] in screen space, for windows whose origin is [origin]. */</ID>
+    <ID>MaxLineLength:OverlayPlacement.kt$OverlayPlacement$private</ID>
+    <ID>MaxLineLength:OverlayPlacementTest.kt$OverlayPlacementTest$assertEquals(PixelPosition(geometry.safe.left, geometry.safe.top), OverlayPlacement.estimatedOrigin(geometry))</ID>
+    <ID>MaxLineLength:OverlayPlacementTest.kt$OverlayPlacementTest$val above = OverlayPlacement.centreOnScreen(onTarget.x, onTarget.y - geometry.px(100f), size, size, origin)</ID>
+    <ID>MaxLineLength:OverlayPlacementTest.kt$OverlayPlacementTest$val corner = OverlayPlacement.proportional(fromArea.right - size, fromArea.bottom - size, size, size, fromArea, toArea)</ID>
+    <ID>MaxLineLength:OverlayPlacementTest.kt$OverlayPlacementTest$val docked = OverlayPlacement.proportional(fromArea.left, fromArea.top + (fromArea.height - size) / 2, size, size, fromArea, toArea)</ID>
+    <ID>MaxLineLength:OverlayPlacementTest.kt$OverlayPlacementTest$val onTarget = PixelPosition((target.x - origin.x - size / 2f).roundToInt(), (target.y - origin.y - size / 2f).roundToInt())</ID>
+    <ID>MaxLineLength:OverlayPlacementTest.kt$OverlayPlacementTest$val p = OverlayPlacement.constrain(x, y, size, size, area, keepOnScreen = true, minVisible = geometry.px(48f))</ID>
+    <ID>MaxLineLength:OverlayPlacementTest.kt$OverlayPlacementTest$val position = OverlayPlacement.constrain(0, 0, size, size, area, keepOnScreen = true, minVisible = geometry.px(48f))</ID>
+    <ID>MaxLineLength:OverlayPlatform.kt$context.packageManager.getServiceInfo(service, PackageManager.ComponentInfoFlags.of(0)).foregroundServiceType</ID>
+    <ID>MaxLineLength:OverlayPlatform.kt$if (Build.VERSION.SDK_INT &gt;= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) add(Manifest.permission.FOREGROUND_SERVICE_SPECIAL_USE)</ID>
+    <ID>MaxLineLength:OverlayRegistryTest.kt$OverlayRegistryTest$assertEquals(listOf("a", "b"), OverlayRegistry.diff(emptyMap(), linkedMapOf("a" to 1, "b" to 2)).added.keys.toList())</ID>
+    <ID>MaxLineLength:OverlayRegistryTest.kt$OverlayRegistryTest$val state = registry.show(registry.show(registry.show(empty, "a", "A1").state, "b", "B1").state, "c", "C1").state</ID>
+    <ID>MaxLineLength:OverlaySdk.kt$OverlaySdk$/** The service was stopped by something else (for example the system): its windows, and so its overlays, are gone. */</ID>
+    <ID>MaxLineLength:OverlaySdkTest.kt$OverlaySdkTest$OverlaySdk.initialize(limitConfig = OverlayLimitConfig(maxOverlays = 1, whenFull = OverlayLimitBehavior.REPLACE_OLDEST))</ID>
+    <ID>MaxLineLength:OverlaySdkTest.kt$OverlaySdkTest$assertTrue(logger.lines.toString(), logger.lines.any { it.startsWith("E") &amp;&amp; "stripped" in it &amp;&amp; "FOREGROUND_SERVICE_SPECIAL_USE" in it })</ID>
+    <ID>MaxLineLength:OverlaySdkTest.kt$OverlaySdkTest$platform.foregroundProblem = "the app's manifest does not declare android.permission.FOREGROUND_SERVICE_SPECIAL_USE"</ID>
+    <ID>MaxLineLength:OverlayService.kt$OverlayService$OverlaySdk.logger.warn("Repeated startForeground failed; the overlay service stays in the foreground", e)</ID>
+    <ID>MaxLineLength:OverlayServiceLifecycleTest.kt$OverlayServiceLifecycleTest$assertFalse("no window may stay behind", overlays.hosts["refused"]?.let { overlays.isAttached(it.rootView) } ?: false)</ID>
+    <ID>MaxLineLength:OverlayServiceLifecycleTest.kt$OverlayServiceLifecycleTest$overlays.context.startService(Intent(overlays.context, OverlayService::class.java).setAction(OverlayService.ACTION_STOP))</ID>
+    <ID>MaxLineLength:OverlayServiceLifecycleTest.kt$OverlayServiceLifecycleTest$val notDeclared = findForegroundServiceProblem(context, service = ComponentName(context, "com.example.Missing"))</ID>
+    <ID>MaxLineLength:OverlayServiceLifecycleTest.kt$OverlayServiceLifecycleTest$val withoutPermission = findForegroundServiceProblem(context, permissions = listOf(Manifest.permission.READ_CONTACTS))</ID>
+    <ID>MaxLineLength:OverlaySmokeTest.kt$OverlaySmokeTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "smoke", initialX = 40, initialY = 400)) }</ID>
+    <ID>MaxLineLength:OverlayTestRule.kt$OverlayTestRule$OverlaySdk</ID>
+    <ID>MaxLineLength:OverlayTestRule.kt$OverlayTestRule$if ("mAttrs=" in line) gravity = Regex("""gr=([A-Z_ ]+?)(?: sim=| ty=| fmt=|$)""").find(line)?.groupValues?.get(1)?.trim()</ID>
+    <ID>MaxLineLength:OverlayWindowTest.kt$OverlayWindowTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "closable", initialX = 100, initialY = 900)) }</ID>
+    <ID>MaxLineLength:OverlayWindowTest.kt$OverlayWindowTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "drag", initialX = 100, initialY = 900)) }</ID>
+    <ID>MaxLineLength:OverlayWindowTest.kt$OverlayWindowTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "trash", initialX = 100, initialY = 600)) }</ID>
+    <ID>MaxLineLength:PositionStore.kt$SavedPosition$fun encode(): String</ID>
+    <ID>MaxLineLength:WindowSizing.kt$WindowSizing$fun</ID>
+    <ID>NestedBlockDepth:PositionClampTest.kt$PositionClampTest$@Test fun everyClampedWindowOverlapsTheArea()</ID>
+    <ID>ReturnCount:PositionStore.kt$SavedPosition.Companion$fun decode(value: String?): SavedPosition?</ID>
+    <ID>SwallowedException:OverlayPlatform.kt$e: PackageManager.NameNotFoundException</ID>
+    <ID>TooGenericExceptionCaught:DismissTarget.kt$DismissTarget$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:OverlaySdk.kt$OverlaySdk$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:OverlayService.kt$OverlayService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:WindowMover.kt$WindowMover$e: Exception</ID>
+    <ID>TooManyFunctions:OverlayPlacement.kt$OverlayPlacement</ID>
+    <ID>TooManyFunctions:OverlayPositions.kt$OverlayPositions</ID>
+    <ID>TooManyFunctions:OverlaySdk.kt$OverlaySdk</ID>
+    <ID>TooManyFunctions:OverlayService.kt$OverlayService : Service</ID>
+    <ID>UseCheckOrError:OverlayServiceLifecycleTest.kt$OverlayServiceLifecycleTest.&lt;no name provided&gt;$throw IllegalStateException("test: startForeground refused")</ID>
+  </CurrentIssues>
+</SmellBaseline>

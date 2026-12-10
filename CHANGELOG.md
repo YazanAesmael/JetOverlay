@@ -24,6 +24,7 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - `OverlayLimitConfig`, passed to `initialize(limitConfig = ...)`: at most `maxOverlays` at once, refusing new ones with `OverlayFailureReason.LIMIT_REACHED` or replacing the oldest.
 - `OverlayPositionConfig.rememberPositions` saves each overlay's position on the device, and `OverlaySdk.clearSavedPositions(context, id)` forgets them.
 - The public API is recorded in `jetoverlay/api/jetoverlay.api` and checked by `./gradlew check`; the library is built in Kotlin's explicit API mode.
+- `./gradlew kotlinStyle` runs ktlint and detekt, and `./gradlew check` includes it; `./gradlew ktlintFormat` fixes what ktlint can.
 - **Accessibility:** each draggable overlay has the accessibility actions "Dismiss" (when the dismiss target is enabled) and "Move left", "Move right", "Move up" and "Move down", so TalkBack users can dismiss and move overlays without dragging. With docking, moving left or right goes to that edge. An overlay's content is one accessibility node; buttons inside it stay separately focusable.
 - Every text the library shows is a string resource (`jetoverlay_*`), with a German translation. Apps can translate or replace any of them in their own resources.
 
