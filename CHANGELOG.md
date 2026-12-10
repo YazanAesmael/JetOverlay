@@ -2,7 +2,7 @@
 
 All notable changes to JetOverlay are listed here. Versions follow the Git tags (no `v` prefix).
 
-## 2.0.0 (not released yet)
+## 2.0.0 (2026-12-10)
 
 ### Upgrading from 1.x
 
