@@ -20,17 +20,43 @@ import androidx.compose.ui.unit.Dp
  * zero or negative values do the same.
  * @property height The window height in dp. Defaults to [Dp.Unspecified], which sizes the window to its content;
  * zero or negative values do the same.
+ * @property shadow A drop shadow behind the content, in the content's shape; null (the default) for none. The window
+ * grows by the room the shadow needs, so [width] and [height] stay the content's size (see [OverlayShadow]).
+ * @property scrim Blocks the screen below the overlays while this overlay is on screen, so no touch reaches the app
+ * below; null (the default) lets touches outside the overlays through (see [OverlayScrim]).
  *
  * The initial position only places a new window: showing an id that is already on screen keeps its current
- * position (the user may have dragged it) but applies a new width or height.
+ * position (the user may have dragged it) but applies a new width, height, shadow or scrim.
  */
 public data class OverlayConfig(
     val id: String,
     val initialX: Int = 0,
     val initialY: Int = 0,
     val width: Dp = Dp.Unspecified,
-    val height: Dp = Dp.Unspecified
-)
+    val height: Dp = Dp.Unspecified,
+    val shadow: OverlayShadow? = null,
+    val scrim: OverlayScrim? = null,
+) {
+    /** For apps built against 1.x: the constructor before [shadow] and [scrim] were added. */
+    @Deprecated("Kept for binary compatibility with 1.x.", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        id: String,
+        initialX: Int = 0,
+        initialY: Int = 0,
+        width: Dp = Dp.Unspecified,
+        height: Dp = Dp.Unspecified,
+    ) : this(id, initialX, initialY, width, height, shadow = null, scrim = null)
+
+    /** For apps built against 1.x: `copy` before [shadow] and [scrim] were added. It keeps both. */
+    @Deprecated("Kept for binary compatibility with 1.x.", level = DeprecationLevel.HIDDEN)
+    public fun copy(
+        id: String = this.id,
+        initialX: Int = this.initialX,
+        initialY: Int = this.initialY,
+        width: Dp = this.width,
+        height: Dp = this.height,
+    ): OverlayConfig = OverlayConfig(id, initialX, initialY, width, height, shadow, scrim)
+}
 
 /**
  * A functional interface for defining the UI content of an overlay.

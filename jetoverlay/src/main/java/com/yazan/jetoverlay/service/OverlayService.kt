@@ -39,6 +39,7 @@ import com.yazan.jetoverlay.internal.OverlayWindowController
 import com.yazan.jetoverlay.internal.PixelPosition
 import com.yazan.jetoverlay.internal.WindowSizing
 import com.yazan.jetoverlay.internal.checkMainThread
+import com.yazan.jetoverlay.internal.overlayShadow
 import com.yazan.jetoverlay.internal.reportAccessibilityContentChanged
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +79,7 @@ public class OverlayService : Service() {
     private val positions by lazy { OverlayPositions(this) }
     private val mover by lazy { WindowMover({ windowManager }, positions, ::isLive) }
     private val target by lazy { DismissTarget(display.context, { windowManager }, positions) }
+    private val blocker by lazy { ScreenBlocker(display.context) { windowManager } }
     private val gestures by lazy { OverlayGestures(positions, mover, target, ::isLive) }
 
     /** Measures the origin and re-places the windows once the display has settled after a change. */
@@ -124,6 +126,8 @@ public class OverlayService : Service() {
             target.refresh()
             display.startListening(mainHandler) { scheduleDisplayChange() }
             OverlaySdk.windowController = controller
+            // The blocker first: it must lie below the dismiss target and every overlay.
+            blocker.attach()
             target.attach()
             observeOverlays()
         }
@@ -198,8 +202,9 @@ public class OverlayService : Service() {
             // A finger that is down keeps dragging from where the window is now, not from where it was.
             window.reanchor = true
             if (density != oldDensity) {
-                window.params.width = WindowSizing.dimension(window.entry.config.width, density)
-                window.params.height = WindowSizing.dimension(window.entry.config.height, density)
+                val entry = window.entry.config
+                window.params.width = WindowSizing.dimension(entry.width, density, entry.shadow)
+                window.params.height = WindowSizing.dimension(entry.height, density, entry.shadow)
             }
             val (width, height) = window.size()
             val wanted = when (config.onRotation) {
@@ -249,8 +254,8 @@ public class OverlayService : Service() {
         val density = positions.geometry.density
 
         val params = WindowManager.LayoutParams(
-            WindowSizing.dimension(data.config.width, density),
-            WindowSizing.dimension(data.config.height, density),
+            WindowSizing.dimension(data.config.width, density, data.config.shadow),
+            WindowSizing.dimension(data.config.height, density, data.config.shadow),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             // Not focusable, so the app below keeps the keyboard; not touch-modal, so touches outside the overlay
             // reach the app below; no layout limits, so the window can hang over an edge while it is dragged.
@@ -299,6 +304,8 @@ public class OverlayService : Service() {
                 } else {
                     Modifier.semantics(mergeDescendants = true) { if (actions.isNotEmpty()) customActions = actions }
                 }
+                // A window with a fixed size passes its size on (min constraints), so the shadow takes the size of
+                // the content area; otherwise the window wraps the content and the shadow's room.
                 Box(
                     modifier = (if (dragEnabled) gestures.dragModifier(window) else Modifier)
                         .then(ownNode)
@@ -306,17 +313,20 @@ public class OverlayService : Service() {
                             scaleX = window.scale
                             scaleY = window.scale
                             alpha = window.alpha
-                        }
+                        },
+                    propagateMinConstraints = true,
                 ) {
-                    CompositionLocalProvider(LocalOverlayAccessibility provides accessibility) {
-                        // Read from state, so showing the id again or update() recomposes with the new payload.
-                        when (val payload = window.entry.payload) {
-                            is InlineContent -> payload.content()
-                            else -> checkNotNull(contentFactory) { "No content factory for overlay '$id'" }.Content(
-                                modifier = Modifier.overlayAccessibility(), // Drag is handled by the parent Box
-                                id = id,
-                                payload = payload
-                            )
+                    Box(Modifier.overlayShadow(window.entry.config.shadow)) {
+                        CompositionLocalProvider(LocalOverlayAccessibility provides accessibility) {
+                            // Read from state, so showing the id again or update() recomposes with the new payload.
+                            when (val payload = window.entry.payload) {
+                                is InlineContent -> payload.content()
+                                else -> checkNotNull(contentFactory) { "No content factory for overlay '$id'" }.Content(
+                                    modifier = Modifier.overlayAccessibility(), // Drag is handled by the parent Box
+                                    id = id,
+                                    payload = payload
+                                )
+                            }
                         }
                     }
                 }
@@ -341,6 +351,7 @@ public class OverlayService : Service() {
             windowManager.addView(viewWrapper, params)
             viewWrapper.resume()
             windows[id] = window
+            updateBlocker()
             OverlaySdk.onShown(id)
         } catch (e: Exception) {
             viewWrapper.destroy()
@@ -356,11 +367,14 @@ public class OverlayService : Service() {
         val window = windows[id] ?: return
         val previous = window.entry.config
         window.entry = data
-        if (previous.width == data.config.width && previous.height == data.config.height) return
+        val config = data.config
+        if (previous.scrim != config.scrim) updateBlocker()
+        val sameSize = previous.width == config.width && previous.height == config.height
+        if (sameSize && previous.shadow == config.shadow) return
 
         val density = positions.geometry.density
-        window.params.width = WindowSizing.dimension(data.config.width, density)
-        window.params.height = WindowSizing.dimension(data.config.height, density)
+        window.params.width = WindowSizing.dimension(config.width, density, config.shadow)
+        window.params.height = WindowSizing.dimension(config.height, density, config.shadow)
         try {
             windowManager.updateViewLayout(window.view, window.params)
         } catch (e: Exception) {
@@ -382,11 +396,18 @@ public class OverlayService : Service() {
             OverlaySdk.logger.warn("Could not remove the window for overlay '$id'", e)
         }
         window.view.destroy()
+        updateBlocker()
+    }
+
+    /** Blocks the screen below the overlays while one of them has a scrim, with the latest shown one's colour. */
+    private fun updateBlocker() {
+        blocker.show(windows.values.lastOrNull { it.entry.config.scrim != null }?.entry?.config?.scrim)
     }
 
     private fun removeAllWindows() {
         windows.keys.toList().forEach { removeOverlay(it) }
         target.detach()
+        blocker.detach()
     }
 
     // ---------------------------------------------------------------------------------------------------------
