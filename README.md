@@ -13,6 +13,7 @@
 * **Lifecycle Aware:** Automatically handles `ViewModelStore` and `LifecycleOwner` for your overlays, preventing memory leaks.
 * **Drag-to-Dismiss:** Built-in "Trash Can" target to easily close overlays by dragging them to the bottom.
 * **Customizable:** Control notification channels, dismiss targets, and overlay configuration with a simple API.
+* **Optional extras:** Edge docking, a magnetic dismiss target, haptics, an overlay limit and remembered positions.
 * **Observable:** Events for overlays shown, moved, dismissed by the user or failing, and control from code with `moveTo` and `hideAll`.
 * **Manifest Ready:** The library declares `SYSTEM_ALERT_WINDOW`, the foreground service and `POST_NOTIFICATIONS`. Your app still has to ask the user to grant them (Quick Start shows how).
 * **Android 14 Ready:** Compliant with the latest Foreground Service policies.
@@ -266,6 +267,48 @@ OverlaySdk.logger = object : OverlayLogger {
     override fun error(message: String, throwable: Throwable?) = Timber.e(throwable, message)
 }
 ```
+
+### 7. Optional features
+
+These are all off by default.
+
+**Docking.** Overlays at rest sit against the nearer side edge, like chat heads. After a drop they slide there with a small overshoot. They dock again after a resize, a rotation or `moveTo` (whose `x` picks the side).
+
+```kotlin
+positionConfig = OverlayPositionConfig(
+    docking = OverlayDockConfig(
+        peek = 48.dp,         // Only 48 dp stays on screen; null (the default) keeps the whole overlay visible
+        margin = 0.dp,        // Gap to the edge when fully visible
+        inLandscape = true,   // Set false to dock only in portrait
+        overshoot = true
+    )
+)
+```
+
+At least 48 dp of a docked overlay stays on screen. Draggable overlays are excluded from the system's edge gestures (Android 10+), so a docked overlay can be grabbed at the edge without starting a back swipe.
+
+**Magnet, target colours and haptics.**
+
+```kotlin
+dismissConfig = OverlayDismissConfig(
+    magnetRadius = 150.dp,                   // Closer than this, the overlay is pulled toward the target
+    magnetStrength = 0.6f,                   // 0 = no pull, 1 = lands on the target's centre
+    nearBackgroundColor = Color(0xFFFFA000), // Target colour while an overlay is near it
+    haptics = true                           // Feedback on drag start, over the target and on drop
+)
+```
+
+Haptics use the system's touch feedback, so they follow the user's settings and need no permission.
+
+**Overlay limit.**
+
+```kotlin
+limitConfig = OverlayLimitConfig(maxOverlays = 3, whenFull = OverlayLimitBehavior.REPLACE_OLDEST)
+```
+
+With `REJECT` (the default `whenFull`), a show over the limit sends `OverlayEvent.Failed` with `LIMIT_REACHED`. With `REPLACE_OLDEST`, the oldest overlay is dismissed (`byUser = false`) to make room. Showing an id that is already on screen never counts as a new overlay.
+
+**Remembering positions.** With `OverlayPositionConfig(rememberPositions = true)`, each overlay's position is saved on the device when it comes to rest. An overlay shown again with the same id starts where it was, even after the app restarts, adapted to the current screen and kept on it. `OverlaySdk.clearSavedPositions(context)` forgets them all; pass an id to forget one.
 
 ---
 

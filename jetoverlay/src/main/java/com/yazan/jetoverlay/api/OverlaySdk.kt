@@ -10,9 +10,11 @@ import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
 import com.yazan.jetoverlay.internal.AndroidOverlayPlatform
 import com.yazan.jetoverlay.internal.InlineContent
+import com.yazan.jetoverlay.internal.OverflowPolicy
 import com.yazan.jetoverlay.internal.OverlayPlatform
 import com.yazan.jetoverlay.internal.OverlayRegistry
 import com.yazan.jetoverlay.internal.OverlayWindowController
+import com.yazan.jetoverlay.internal.PositionStore
 import com.yazan.jetoverlay.internal.RegistryChange
 import com.yazan.jetoverlay.service.OverlayService
 import kotlinx.coroutines.channels.BufferOverflow
@@ -55,7 +57,17 @@ public object OverlaySdk {
 
     internal var positionConfig: OverlayPositionConfig = OverlayPositionConfig()
 
-    private val registry = OverlayRegistry<ActiveOverlay>()
+    internal var limitConfig: OverlayLimitConfig = OverlayLimitConfig()
+
+    private var registry = registryFor(limitConfig)
+
+    private fun registryFor(config: OverlayLimitConfig) = OverlayRegistry<ActiveOverlay>(
+        maxOverlays = config.maxOverlays,
+        overflowPolicy = when (config.whenFull) {
+            OverlayLimitBehavior.REJECT -> OverflowPolicy.REJECT
+            OverlayLimitBehavior.REPLACE_OLDEST -> OverflowPolicy.EVICT_OLDEST
+        },
+    )
 
     /** Android calls that decide whether an overlay can appear; replaced in tests. */
     internal var platform: OverlayPlatform = AndroidOverlayPlatform
@@ -123,16 +135,19 @@ public object OverlaySdk {
      *
      * @param notificationConfig Configuration for the required foreground service notification.
      * @param dismissConfig Dragging and the drag-to-dismiss target.
-     * @param positionConfig Keeping overlays on screen, and what happens to them when the screen rotates.
+     * @param positionConfig Keeping overlays on screen, docking, remembered positions, and what happens to overlays
+     * when the screen rotates.
+     * @param limitConfig How many overlays may be on screen at once.
      * @param factory Renders your overlays. It receives a `Modifier`, the overlay `id` and its current `payload`.
      */
     public fun initialize(
         notificationConfig: OverlayNotificationConfig = OverlayNotificationConfig(),
         dismissConfig: OverlayDismissConfig = OverlayDismissConfig(),
         positionConfig: OverlayPositionConfig = OverlayPositionConfig(),
+        limitConfig: OverlayLimitConfig = OverlayLimitConfig(),
         factory: OverlayContentFactory
     ) {
-        initialize(notificationConfig, dismissConfig, positionConfig)
+        initialize(notificationConfig, dismissConfig, positionConfig, limitConfig)
         this.contentFactory = factory
     }
 
@@ -143,16 +158,22 @@ public object OverlaySdk {
      *
      * @param notificationConfig Configuration for the required foreground service notification.
      * @param dismissConfig Dragging and the drag-to-dismiss target.
-     * @param positionConfig Keeping overlays on screen, and what happens to them when the screen rotates.
+     * @param positionConfig Keeping overlays on screen, docking, remembered positions, and what happens to overlays
+     * when the screen rotates.
+     * @param limitConfig How many overlays may be on screen at once. Overlays already on screen stay, even if there
+     * are more of them than a new limit allows; the limit applies to the next [show].
      */
     public fun initialize(
         notificationConfig: OverlayNotificationConfig = OverlayNotificationConfig(),
         dismissConfig: OverlayDismissConfig = OverlayDismissConfig(),
         positionConfig: OverlayPositionConfig = OverlayPositionConfig(),
+        limitConfig: OverlayLimitConfig = OverlayLimitConfig(),
     ) {
         this.notificationConfig = notificationConfig
         this.dismissConfig = dismissConfig
         this.positionConfig = positionConfig
+        this.limitConfig = limitConfig
+        this.registry = registryFor(limitConfig)
     }
 
     /** The signature of 1.2.x, kept so code compiled against it keeps working. */
@@ -162,7 +183,7 @@ public object OverlaySdk {
         dismissConfig: OverlayDismissConfig = OverlayDismissConfig(),
         factory: OverlayContentFactory
     ) {
-        initialize(notificationConfig, dismissConfig, OverlayPositionConfig(), factory)
+        initialize(notificationConfig, dismissConfig, OverlayPositionConfig(), OverlayLimitConfig(), factory)
     }
 
     /** The content factory, or null if [initialize] was not called with one. */
@@ -205,9 +226,10 @@ public object OverlaySdk {
      * - If the SDK service is not running, this will start the Foreground Service automatically.
      * - If an overlay with the same `config.id` is already showing, it keeps its window and position, its content
      * recomposes with the new `payload`, and a changed `width` or `height` resizes the window.
-     * - If the app may not draw over other apps, or Android refuses to start the service (for example when
-     * called from the background on Android 12+), nothing is shown: the overlay does not appear in
-     * [activeOverlays], and [OverlayEvent.Failed] says why.
+     * - If the app may not draw over other apps, Android refuses to start the service (for example when
+     * called from the background on Android 12+), or the [OverlayLimitConfig] limit is reached, nothing is shown: the
+     * overlay does not appear in [activeOverlays], and [OverlayEvent.Failed] says why. With
+     * [OverlayLimitBehavior.REPLACE_OLDEST], the oldest overlay makes room instead.
      *
      * @param context Context required to start the Service (e.g., Activity or Application context).
      * @param config Configuration object defining the ID and initial position/size of the overlay.
@@ -250,8 +272,21 @@ public object OverlaySdk {
                 return
             }
         }
+        var change: RegistryChange = RegistryChange.NotFound
         _activeOverlays.update { current ->
-            registry.show(current, id, entry).state
+            registry.show(current, id, entry).also { change = it.change }.state
+        }
+        when (val applied = change) {
+            RegistryChange.Rejected -> {
+                reportFailure(id, entry = null, reason = OverlayFailureReason.LIMIT_REACHED,
+                    detail = "the limit is ${limitConfig.maxOverlays}")
+                return
+            }
+            is RegistryChange.AddedEvicting -> applied.evictedIds.forEach { evicted ->
+                pendingPositions.remove(evicted)
+                emit(OverlayEvent.Dismissed(evicted, byUser = false))
+            }
+            else -> Unit
         }
         // Read after the update: a service that is about to stop checks the overlays again after clearing this flag.
         if (!serviceRunning) startService(context, id, entry)
@@ -313,8 +348,8 @@ public object OverlaySdk {
 
     /**
      * Moves an overlay's window to ([x], [y]), in pixels, in the same coordinates as [OverlayConfig.initialX] and
-     * [OverlayConfig.initialY]. The position is kept on screen as [OverlayPositionConfig] says. If the window is
-     * not on screen yet, it starts at this position.
+     * [OverlayConfig.initialY]. The position is kept on screen as [OverlayPositionConfig] says; with docking, the
+     * overlay docks to the edge nearer [x]. If the window is not on screen yet, it starts at this position.
      *
      * @param animated Slide to the new position instead of jumping there.
      * @return `true` if the overlay is active, `false` if no overlay with this id is active.
@@ -330,8 +365,9 @@ public object OverlaySdk {
 
     /**
      * Where the overlay's window is now, in the same coordinates as [OverlayConfig.initialX] and
-     * [OverlayConfig.initialY]. Before the window is on screen, the position it will start at, before it is kept
-     * on screen.
+     * [OverlayConfig.initialY]. Before the window is on screen, the position asked for with [moveTo] or in the
+     * config, before it is kept on screen (a position remembered with [OverlayPositionConfig.rememberPositions] is
+     * applied when the window is added).
      *
      * @return The position, or null if no overlay with this id is active.
      */
@@ -340,6 +376,14 @@ public object OverlaySdk {
         return windowController?.position(id)
             ?: pendingPositions[id]
             ?: OverlayPosition(entry.config.initialX, entry.config.initialY)
+    }
+
+    /**
+     * Forgets the position saved for overlay [id], or every saved position when [id] is null (see
+     * [OverlayPositionConfig.rememberPositions]). Overlays on screen stay where they are.
+     */
+    public fun clearSavedPositions(context: Context, id: String? = null) {
+        PositionStore(context).clear(id)
     }
 
     // -------------------------------------------------------------------------------------------------------------
@@ -440,6 +484,8 @@ public object OverlaySdk {
         notificationConfig = OverlayNotificationConfig()
         dismissConfig = OverlayDismissConfig()
         positionConfig = OverlayPositionConfig()
+        limitConfig = OverlayLimitConfig()
+        registry = registryFor(limitConfig)
         _activeOverlays.value = emptyMap()
         pendingPositions.clear()
         windowController = null

@@ -34,6 +34,15 @@ internal object OverlayDefaults {
     /** How long an overlay dropped partly off screen takes to slide back into view. */
     const val SNAP_BACK_DURATION_MS = 200L
 
+    /**
+     * How long an overlay takes to slide to the edge it docks to. A little longer than [SNAP_BACK_DURATION_MS], so the
+     * overshoot has time to settle.
+     */
+    const val DOCK_DURATION_MS = 300L
+
+    /** How far the slide to a docking edge overshoots (the tension of an `OvershootInterpolator`; 2 is its default). */
+    const val DOCK_OVERSHOOT_TENSION = 1.2f
+
     /** The service notification's id. */
     const val NOTIFICATION_ID = 101
 }

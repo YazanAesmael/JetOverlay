@@ -112,6 +112,50 @@ internal object OverlayPlacement {
     fun estimatedOrigin(geometry: ScreenGeometry): PixelPosition = PixelPosition(geometry.safe.left, geometry.safe.top)
 
     /**
+     * Where a window rests when docking is on: against the side edge of [area] nearer its centre. With [peek], all but
+     * [peek] pixels of it hide past that edge ([peek] is raised to [minVisible], so it can always be grabbed again);
+     * otherwise it is fully inside, [margin] pixels from the edge. Vertically the usual rules apply (see [constrain]).
+     */
+    fun dock(
+        x: Int,
+        y: Int,
+        width: Int,
+        height: Int,
+        area: PixelArea,
+        peek: Int?,
+        margin: Int,
+        keepOnScreen: Boolean,
+        minVisible: Int,
+    ): PixelPosition {
+        val safeWidth = width.coerceAtLeast(0)
+        val left = x + safeWidth / 2f < area.left + area.width / 2f
+        val visible = peek?.coerceAtLeast(minVisible)
+        val dockX = if (visible != null && visible < safeWidth) {
+            if (left) area.left - (safeWidth - visible) else area.right - visible
+        } else {
+            val inset = margin.coerceAtLeast(0)
+            if (left) area.left + inset else area.right - safeWidth - inset
+        }
+        return PixelPosition(dockX, constrain(x, y, width, height, area, keepOnScreen, minVisible).y)
+    }
+
+    /**
+     * Pulls the [centre] of a dragged overlay toward the dismiss target's [target] centre when it is closer than
+     * [radius]: by [strength] times how far inside the radius it is (0 at the edge, 1 at the centre). The pulled
+     * distance always grows with the real distance, so the overlay never jumps. [strength] is clamped to 0 to 1.
+     */
+    fun magnet(centre: PixelPoint, target: PixelPoint, radius: Float, strength: Float): PixelPoint {
+        val pull = strength.coerceIn(0f, 1f)
+        if (!(radius > 0f) || pull == 0f) return centre
+        val dx = target.x - centre.x
+        val dy = target.y - centre.y
+        val distance = kotlin.math.hypot(dx, dy)
+        if (!(distance < radius)) return centre
+        val factor = pull * (1f - distance / radius)
+        return PixelPoint(centre.x + dx * factor, centre.y + dy * factor)
+    }
+
+    /**
      * The drag-to-dismiss geometry in pixels for radii given in dp. A feedback radius below the catch radius is
      * raised to it. A radius that is not a finite number (such as `Dp.Unspecified`) falls back to the default.
      */
