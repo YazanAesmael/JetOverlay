@@ -37,6 +37,7 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - An animation of an overlay's position stops when the overlay is removed or the service stops.
 - Overlay windows are added with a window context for overlays on Android 11+, so their size and density follow the display.
 - Library diagnostics go to Logcat under the tag `JetOverlay` instead of `printStackTrace()`.
+- **Smaller footprint:** the library no longer depends on AppCompat, Material Components, Compose Material 3 or the Material icon libraries. It now uses only Compose runtime, UI, foundation and animation, Lifecycle and SavedState. An app that used any of the removed libraries without declaring them itself must now add them. The dismiss target's default X is drawn by the library and looks almost the same.
 - Internal refactor: the drag-to-dismiss maths and the active-overlay bookkeeping moved out of `OverlayService` into small classes so they can be tested.
 
 ### Fixed
