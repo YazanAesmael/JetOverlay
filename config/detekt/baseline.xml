@@ -78,9 +78,6 @@
     <ID>MaxLineLength:OverlaySmokeTest.kt$OverlaySmokeTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "smoke", initialX = 40, initialY = 400)) }</ID>
     <ID>MaxLineLength:OverlayTestRule.kt$OverlayTestRule$OverlaySdk</ID>
     <ID>MaxLineLength:OverlayTestRule.kt$OverlayTestRule$if ("mAttrs=" in line) gravity = Regex("""gr=([A-Z_ ]+?)(?: sim=| ty=| fmt=|$)""").find(line)?.groupValues?.get(1)?.trim()</ID>
-    <ID>MaxLineLength:OverlayWindowTest.kt$OverlayWindowTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "closable", initialX = 100, initialY = 900)) }</ID>
-    <ID>MaxLineLength:OverlayWindowTest.kt$OverlayWindowTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "drag", initialX = 100, initialY = 900)) }</ID>
-    <ID>MaxLineLength:OverlayWindowTest.kt$OverlayWindowTest$overlays.onMain { OverlaySdk.show(overlays.context, OverlayConfig(id = "trash", initialX = 100, initialY = 600)) }</ID>
     <ID>MaxLineLength:PositionStore.kt$SavedPosition$fun encode(): String</ID>
     <ID>MaxLineLength:WindowSizing.kt$WindowSizing$fun</ID>
     <ID>NestedBlockDepth:PositionClampTest.kt$PositionClampTest$@Test fun everyClampedWindowOverlapsTheArea()</ID>

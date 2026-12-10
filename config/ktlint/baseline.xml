@@ -57,11 +57,6 @@
         <error line="98" column="121" source="standard:max-line-length" />
         <error line="195" column="121" source="standard:max-line-length" />
     </file>
-    <file name="jetoverlay/src/androidTest/java/com/yazan/jetoverlay/OverlayWindowTest.kt">
-        <error line="35" column="121" source="standard:max-line-length" />
-        <error line="56" column="121" source="standard:max-line-length" />
-        <error line="74" column="121" source="standard:max-line-length" />
-    </file>
     <file name="jetoverlay/src/main/java/com/yazan/jetoverlay/api/OverlayNotificationConfig.kt">
         <error line="55" column="121" source="standard:max-line-length" />
     </file>

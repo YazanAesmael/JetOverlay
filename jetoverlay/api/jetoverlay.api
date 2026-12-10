@@ -6,19 +6,27 @@ public final class com/yazan/jetoverlay/api/OverlayAccessibilityKt {
 public final class com/yazan/jetoverlay/api/OverlayConfig {
 	public static final field $stable I
 	public synthetic fun <init> (Ljava/lang/String;IIFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;IIFFLcom/yazan/jetoverlay/api/OverlayShadow;Lcom/yazan/jetoverlay/api/OverlayScrim;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;IIFFLcom/yazan/jetoverlay/api/OverlayShadow;Lcom/yazan/jetoverlay/api/OverlayScrim;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;IIFFLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()I
 	public final fun component3 ()I
 	public final fun component4-D9Ej5fM ()F
 	public final fun component5-D9Ej5fM ()F
-	public final fun copy-oZzcvok (Ljava/lang/String;IIFF)Lcom/yazan/jetoverlay/api/OverlayConfig;
+	public final fun component6 ()Lcom/yazan/jetoverlay/api/OverlayShadow;
+	public final fun component7 ()Lcom/yazan/jetoverlay/api/OverlayScrim;
+	public final fun copy-BMayB_o (Ljava/lang/String;IIFFLcom/yazan/jetoverlay/api/OverlayShadow;Lcom/yazan/jetoverlay/api/OverlayScrim;)Lcom/yazan/jetoverlay/api/OverlayConfig;
+	public static synthetic fun copy-BMayB_o$default (Lcom/yazan/jetoverlay/api/OverlayConfig;Ljava/lang/String;IIFFLcom/yazan/jetoverlay/api/OverlayShadow;Lcom/yazan/jetoverlay/api/OverlayScrim;ILjava/lang/Object;)Lcom/yazan/jetoverlay/api/OverlayConfig;
+	public final synthetic fun copy-oZzcvok (Ljava/lang/String;IIFF)Lcom/yazan/jetoverlay/api/OverlayConfig;
 	public static synthetic fun copy-oZzcvok$default (Lcom/yazan/jetoverlay/api/OverlayConfig;Ljava/lang/String;IIFFILjava/lang/Object;)Lcom/yazan/jetoverlay/api/OverlayConfig;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getHeight-D9Ej5fM ()F
 	public final fun getId ()Ljava/lang/String;
 	public final fun getInitialX ()I
 	public final fun getInitialY ()I
+	public final fun getScrim ()Lcom/yazan/jetoverlay/api/OverlayScrim;
+	public final fun getShadow ()Lcom/yazan/jetoverlay/api/OverlayShadow;
 	public final fun getWidth-D9Ej5fM ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -275,6 +283,19 @@ public final class com/yazan/jetoverlay/api/OverlayRotationBehavior : java/lang/
 	public static fun values ()[Lcom/yazan/jetoverlay/api/OverlayRotationBehavior;
 }
 
+public final class com/yazan/jetoverlay/api/OverlayScrim {
+	public static final field $stable I
+	public synthetic fun <init> (JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-0d7_KjU ()J
+	public final fun copy-8_81llA (J)Lcom/yazan/jetoverlay/api/OverlayScrim;
+	public static synthetic fun copy-8_81llA$default (Lcom/yazan/jetoverlay/api/OverlayScrim;JILjava/lang/Object;)Lcom/yazan/jetoverlay/api/OverlayScrim;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColor-0d7_KjU ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/yazan/jetoverlay/api/OverlaySdk {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/yazan/jetoverlay/api/OverlaySdk;
@@ -314,6 +335,27 @@ public final class com/yazan/jetoverlay/api/OverlaySdk$ActiveOverlay {
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getConfig ()Lcom/yazan/jetoverlay/api/OverlayConfig;
 	public final fun getPayload ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/yazan/jetoverlay/api/OverlayShadow {
+	public static final field $stable I
+	public synthetic fun <init> (Landroidx/compose/ui/graphics/Shape;FJJFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Landroidx/compose/ui/graphics/Shape;FJJFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Landroidx/compose/ui/graphics/Shape;
+	public final fun component2-D9Ej5fM ()F
+	public final fun component3-0d7_KjU ()J
+	public final fun component4-RKDOV3M ()J
+	public final fun component5-D9Ej5fM ()F
+	public final fun copy-8XL8ZZI (Landroidx/compose/ui/graphics/Shape;FJJF)Lcom/yazan/jetoverlay/api/OverlayShadow;
+	public static synthetic fun copy-8XL8ZZI$default (Lcom/yazan/jetoverlay/api/OverlayShadow;Landroidx/compose/ui/graphics/Shape;FJJFILjava/lang/Object;)Lcom/yazan/jetoverlay/api/OverlayShadow;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColor-0d7_KjU ()J
+	public final fun getOffset-RKDOV3M ()J
+	public final fun getRadius-D9Ej5fM ()F
+	public final fun getShape ()Landroidx/compose/ui/graphics/Shape;
+	public final fun getSpread-D9Ej5fM ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
