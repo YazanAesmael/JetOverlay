@@ -41,6 +41,7 @@ All notable changes to JetOverlay are listed here. Versions follow the Git tags 
 - Overlay windows are added with a window context for overlays on Android 11+, so their size and density follow the display.
 - Library diagnostics go to Logcat under the tag `JetOverlay` instead of `printStackTrace()`.
 - `OverlayNotificationConfig`'s `title`, `message` and `channelName` default to empty, which uses the library's string resources: the same English texts as before, now translatable.
+- The library no longer adds R8 keep rules to apps. It uses no reflection, and its service is kept through the manifest, so apps' R8 can remove and shorten the parts of the library they do not use.
 - **Smaller footprint:** the library no longer depends on AppCompat, Material Components, Compose Material 3 or the Material icon libraries. It now uses only Compose runtime, UI, foundation and animation, Lifecycle and SavedState. An app that used any of the removed libraries without declaring them itself must now add them. The dismiss target's default X is drawn by the library and looks almost the same.
 - An overlay that sizes itself to its content stays invisible until it has been laid out and placed with its real size, so it no longer shows for a moment in the wrong place (for example fully on screen before it docks).
 - Internal refactor: the drag-to-dismiss maths, the active-overlay bookkeeping, the window positions, moving windows, the dismiss target, the gestures and the notification moved out of `OverlayService` into small classes, each with one job.
