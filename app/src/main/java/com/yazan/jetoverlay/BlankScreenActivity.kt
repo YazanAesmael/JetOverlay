@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -70,16 +71,22 @@ private fun BlankScreen(onBack: () -> Unit) {
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilledTonalButton(onClick = ChatHeads::newMessage) { Text("New message") }
-            FilledTonalButton(
-                onClick = { DemoActions.scatter(context) },
-                modifier = Modifier.testTag("blank_scatter"),
-            ) { Text("Scatter") }
-            FilledTonalButton(onClick = DemoActions::hideAll, modifier = Modifier.testTag("blank_hide_all")) {
-                Text("Hide all")
-            }
+            BlankButton("Message", "blank_message", ChatHeads::newMessage)
+            BlankButton("Scatter", "blank_scatter") { DemoActions.scatter(context) }
+            BlankButton("Call", "blank_call") { IncomingCall.show(context) }
+            BlankButton("Hide all", "blank_hide_all", DemoActions::hideAll)
         }
     }
+}
+
+@Composable
+private fun BlankButton(label: String, tag: String, onClick: () -> Unit) {
+    // Narrower than the default, so four buttons fit side by side on a phone.
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = Modifier.testTag(tag),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    ) { Text(label) }
 }
 
 /** A faint dot grid, so the screen reads as a canvas rather than an empty app. */

@@ -59,6 +59,8 @@ Code compiled against 1.2.x keeps working: every public class, method and constr
 - The library no longer adds R8 keep rules to apps. It uses no reflection, and its service is kept through the manifest, so apps' R8 can remove and shorten the parts of the library they do not use.
 - **Smaller footprint:** the library no longer depends on AppCompat, Material Components, Compose Material 3 or the Material icon libraries. It now uses only Compose runtime, UI, foundation and animation, Lifecycle and SavedState. An app that used any of the removed libraries without declaring them itself must now add them. The dismiss target's default X is drawn by the library and looks almost the same.
 - An overlay that sizes itself to its content stays invisible until it has been laid out and placed with its real size, so it no longer shows for a moment in the wrong place (for example fully on screen before it docks).
+- The README is rewritten around a new demo recording. The full configuration guide, permissions and Google Play, and troubleshooting moved to [`docs/`](docs/).
+- The demo app is rewritten: chat heads, a live score, a stopwatch, an incoming call with a scrim and a mini player, a blank screen to see overlays over, behaviour switches and an event log.
 - Internal refactor: the drag-to-dismiss maths, the active-overlay bookkeeping, the window positions, moving windows, the dismiss target, the gestures and the notification moved out of `OverlayService` into small classes, each with one job.
 
 ### Fixed
