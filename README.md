@@ -15,6 +15,8 @@
 * **Customizable:** Control notification channels, dismiss targets, and overlay configuration with a simple API.
 * **Optional extras:** Edge docking, a magnetic dismiss target, haptics, an overlay limit and remembered positions.
 * **Observable:** Events for overlays shown, moved, dismissed by the user or failing, and control from code with `moveTo` and `hideAll`.
+* **Accessible:** TalkBack users can dismiss and move overlays with accessibility actions, and every text can be translated.
+* **Small:** Depends only on Compose (runtime, UI, foundation, animation), Lifecycle and SavedState, and adds no R8 keep rules to your app.
 * **Manifest Ready:** The library declares `SYSTEM_ALERT_WINDOW`, the foreground service and `POST_NOTIFICATIONS`. Your app still has to ask the user to grant them (Quick Start shows how).
 * **Android 14 Ready:** Compliant with the latest Foreground Service policies.
 
@@ -50,69 +52,21 @@ dependencies {
 
 ## 🚀 Quick Start
 
-### 1. Initialize the SDK
-
-Initialize the SDK in your `Application` class. This is where you define your global configuration and the factory that renders your content.
-
-```kotlin
-class MyApp : Application() {
-    override fun onCreate() {
-        super.onCreate()
-        
-        OverlaySdk.initialize(
-            notificationConfig = OverlayNotificationConfig(
-                title = "My App Overlay",
-                message = "Tap to manage active overlays"
-            ),
-            // Define how to render content based on an ID
-            factory = { modifier, id, payload ->
-                MyOverlayContent(modifier, id, payload)
-            }
-        )
-    }
-}
-
-// Your Composable Content
-@Composable
-fun MyOverlayContent(modifier: Modifier, id: String, payload: Any?) {
-    Card(
-        shape = CircleShape,
-        // Apply the SDK-provided modifier to your root layout
-        modifier = modifier.size(60.dp),
-        elevation = CardDefaults.cardElevation(8.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Text("☘️")
-        }
-    }
-}
-
-```
-
-### 2. Request Permissions & Show Overlay
+### 1. Let your app display over other apps
 
 JetOverlay does not request permissions for you. Before showing an overlay, your app must be allowed to **display over other apps** (`SYSTEM_ALERT_WINDOW`). `OverlaySdk.canShow(context)` tells you whether `show()` can display an overlay right now, and `OverlaySdk.permissionIntent(context)` opens the settings screen where the user grants it.
 
 ```kotlin
 val context = LocalContext.current
 
-Button(onClick = {
-    if (OverlaySdk.canShow(context)) {
-        OverlaySdk.show(
-            context = context,
-            config = OverlayConfig(id = "chat_head_1", initialX = 100, initialY = 200)
-        )
-    } else {
-        // Send the user to the "Display over other apps" screen; check canShow() again when they come back
-        context.startActivity(OverlaySdk.permissionIntent(context))
+if (!OverlaySdk.canShow(context)) {
+    Button(onClick = { context.startActivity(OverlaySdk.permissionIntent(context)) }) {
+        Text("Allow display over other apps")
     }
-}) {
-    Text("Show Overlay")
 }
-
 ```
 
-On Android 13+ also ask for `POST_NOTIFICATIONS`, so the notification that keeps the overlays alive is visible. Overlays work without it, but the user then cannot see the notification or its **Stop** action:
+Check `canShow()` again when the user comes back to your app. On Android 13+ also ask for `POST_NOTIFICATIONS`, so the notification that keeps the overlays alive is visible. Overlays work without it, but the user then cannot see the notification or its **Stop** action:
 
 ```kotlin
 val notificationPermission = rememberLauncherForActivityResult(
@@ -124,23 +78,45 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
 }
 ```
 
-Call `show()` while your app is in the foreground. From Android 12, apps may not start a foreground service from the background; JetOverlay then reports the refusal (see [Events](#5-events)) and shows nothing instead of crashing.
+### 2. Show an overlay
 
-To give an overlay that is on screen new data, call `OverlaySdk.update("chat_head_1", newPayload)` (or `show()` again with the same id); your content recomposes in the same window. To remove an overlay, call `OverlaySdk.hide("chat_head_1")`, or `OverlaySdk.hideAll()` to remove every overlay. When the last overlay is hidden, the service and its notification go away. The [`app`](app) module contains a complete working example, including the notification permission flow.
-
-### 3. Inline content (no factory)
-
-If your overlays have little in common, pass each one's content to `show()` directly instead of branching on the id in one factory. The content can keep and observe its own state:
+Pass the overlay's content to `show()`. No other setup is needed:
 
 ```kotlin
 OverlaySdk.show(context, OverlayConfig(id = "timer", initialX = 40, initialY = 300)) {
     var seconds by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(1_000); seconds++ } }
-    Text("$seconds s")
+    Text("$seconds s", Modifier.background(Color.White, CircleShape).padding(16.dp))
 }
 ```
 
-Inline content needs no `initialize()` call (call `initialize()` without a factory to change the notification or dismiss settings). Showing the same id again replaces the content; `update()` does not apply to it. The content lives only in memory: if Android ends your app's process, the overlay is gone, like every overlay.
+The user can drag it, and drop it on the trash can at the bottom of the screen to close it. Your code can call `OverlaySdk.hide("timer")`, or `OverlaySdk.hideAll()` to remove every overlay. When the last overlay is gone, the service and its notification go away. Showing the same id again replaces the content.
+
+Call `show()` while your app is in the foreground. From Android 12, apps may not start a foreground service from the background; JetOverlay then reports the refusal (see [Events](#5-events)) and shows nothing instead of crashing. The content lives only in memory: if Android ends your app's process, the overlay is gone, like every overlay.
+
+### 3. Overlays driven by data
+
+When several overlays share one look and differ in their data, give `initialize()` a factory that draws an overlay from its id and payload, usually in your `Application` class. `initialize()` is also where the notification, the dismiss target and the optional features are configured (see [Detailed Customization](#-detailed-customization)).
+
+```kotlin
+class MyApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        OverlaySdk.initialize(
+            notificationConfig = OverlayNotificationConfig(title = "Live scores"),
+            factory = { modifier, id, payload ->
+                ScoreBubble(modifier, payload as Score)
+            }
+        )
+    }
+}
+
+// Later, from an activity or screen:
+OverlaySdk.show(context, OverlayConfig(id = "match_42", initialX = 0, initialY = 400), payload = score)
+OverlaySdk.update("match_42", newScore) // The same window recomposes with the new payload
+```
+
+Apply the `modifier` to your content's root. `update()` returns `false` if no overlay with that id is active; it does not apply to overlays shown with inline content. The [`app`](app) module is a complete example with every feature, including the permission flows.
 
 ---
 
@@ -156,7 +132,7 @@ OverlaySdk.initialize(
     dismissConfig = OverlayDismissConfig(
         deleteEnabled = true,               // Set false to hide the trash can / disable drag-to-dismiss
         dragEnabled = true,                 // Set false to lock overlays in place; your content then gets every touch
-        icon = Icons.Filled.Delete,         // Use your own icon
+        icon = Icons.Filled.Delete,         // Any ImageVector; null (the default) draws an X
         iconColor = Color.White,            // Icon tint
         backgroundColor = Color(0x80000000),// Normal background (semi-transparent black)
         activeBackgroundColor = Color.Red,  // Background when hovering (ready to delete)
@@ -173,7 +149,7 @@ All distances are in dp, so the target is just as easy to hit on every screen an
 
 ### 2. Notifications
 
-Android requires a persistent notification for foreground services. It is shown while at least one overlay is on screen, and its **Stop** action hides every overlay. Tapping the notification opens your app; pass `contentIntent` to open something else. You can customize the text and channel details. To translate the Stop label, override the string resource `jetoverlay_notification_stop` in your app.
+Android requires a persistent notification for foreground services. It is shown while at least one overlay is on screen, and its **Stop** action hides every overlay. Tapping the notification opens your app; pass `contentIntent` to open something else. You can customize the text and channel details. Texts you leave out use the library's own, which follow the device language (see [Accessibility and translations](#8-accessibility-and-translations)).
 
 ```kotlin
 OverlaySdk.initialize(
@@ -252,9 +228,9 @@ lifecycleScope.launch {
 }
 ```
 
-`Failed.reason` is one of `PERMISSION_MISSING`, `SERVICE_START_NOT_ALLOWED` (called from the background on Android 12+), `SERVICE_START_FAILED` and `WINDOW_ADD_FAILED`. `Moved` is sent at most about ten times a second during a drag, and once when the overlay comes to rest. `Dismissed.byUser` is `false` for `hide()`, `hideAll()` and when the system stops the service.
+`Failed.reason` is one of `PERMISSION_MISSING`, `SERVICE_START_NOT_ALLOWED` (called from the background on Android 12+), `SERVICE_START_FAILED`, `WINDOW_ADD_FAILED` and `LIMIT_REACHED` (see [Optional features](#7-optional-features)). [Troubleshooting](#-troubleshooting) says what to do about each. `Moved` is sent at most about ten times a second during a drag, and once when the overlay comes to rest. `Dismissed.byUser` is `false` for `hide()`, `hideAll()` and when the system stops the service.
 
-**Errors:** a mistake in your code, such as `show()` with a payload before `initialize()` was given a factory, throws `IllegalStateException` where you call it. A failure at run time never throws: the overlay is not added to `activeOverlays`, `OverlayEvent.Failed` is sent, and the reason is logged.
+**Errors:** a mistake in your code, such as `show()` without content before `initialize()` was given a factory, throws `IllegalStateException` where you call it. A failure at run time never throws: the overlay is not added to `activeOverlays`, `OverlayEvent.Failed` is sent, and the reason is logged.
 
 ### 6. Logging
 
@@ -310,33 +286,84 @@ With `REJECT` (the default `whenFull`), a show over the limit sends `OverlayEven
 
 **Remembering positions.** With `OverlayPositionConfig(rememberPositions = true)`, each overlay's position is saved on the device when it comes to rest. An overlay shown again with the same id starts where it was, even after the app restarts, adapted to the current screen and kept on it. `OverlaySdk.clearSavedPositions(context)` forgets them all; pass an id to forget one.
 
+### 8. Accessibility and translations
+
+Every draggable overlay is one node for TalkBack and other accessibility services, with actions that do what the gestures do: **Dismiss** (when the dismiss target is on; sends `Dismissed` with `byUser = true`) and **Move left**, **Move right**, **Move up** and **Move down**. A move goes 64 dp, kept on screen as configured; with docking, left and right move the overlay to that edge. Buttons and other interactive elements inside your content stay separately focusable, and the text inside it is read as the overlay's description. Add `Modifier.semantics { contentDescription = "..." }` to your content to describe it in your own words.
+
+Every text the library shows is a string resource, with English and German built in. To translate one or use your own words, define a string with the same name in your app's resources (for example in `values-fr/strings.xml`):
+
+| Resource | English |
+|---|---|
+| `jetoverlay_notification_title` | Overlay Active (when `OverlayNotificationConfig.title` is empty) |
+| `jetoverlay_notification_message` | Tap to manage active overlays (when `message` is empty) |
+| `jetoverlay_notification_channel` | Overlay Service (when `channelName` is empty) |
+| `jetoverlay_notification_stop` | Stop |
+| `jetoverlay_dismiss_target` | Dismiss overlay |
+| `jetoverlay_action_dismiss` | Dismiss |
+| `jetoverlay_action_move_left`, `_right`, `_up`, `_down` | Move left, Move right, Move up, Move down |
+
+---
+
+## 🛡️ Permissions and Play Store
+
+The library's manifest adds these to your app:
+
+* `SYSTEM_ALERT_WINDOW`, "Display over other apps". The user grants it in system settings; see [Quick Start](#1-let-your-app-display-over-other-apps).
+* `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`, for the service that owns the overlay windows. It is declared with `android:foregroundServiceType="specialUse"` and the subtype "Floating overlay window management".
+* `POST_NOTIFICATIONS`, for the notification Android requires while that service runs. On Android 13+ your app asks for it at run time.
+
+Before you publish on Google Play:
+
+* Apps that target Android 14 or higher declare their foreground service types in Play Console (App content, foreground service permissions). For `specialUse`, describe what your overlays do for the user and why they must stay on screen while other apps are used. Check Google's current policy for what reviewers expect; it changes over time.
+* To describe your own use in the manifest, replace the subtype in your app's manifest:
+
+  ```xml
+  <service
+      android:name="com.yazan.jetoverlay.service.OverlayService"
+      android:foregroundServiceType="specialUse"
+      tools:node="merge">
+      <property
+          android:name="android.content.pm.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+          android:value="Live score bubbles shown over other apps"
+          tools:replace="android:value" />
+  </service>
+  ```
+
+* Explain in your app why it asks to display over other apps before sending the user to the settings screen.
+
+Removing any of these permissions with `tools:node="remove"` stops overlays from working: `show()` then sends `OverlayEvent.Failed` with `SERVICE_START_FAILED` and logs what is missing.
+
+The service is not exported, so other apps cannot start or stop it. The notification's Stop action and its default tap action are immutable `PendingIntent`s for components of your own app. The library logs only overlay ids and reasons, never your payloads. With `rememberPositions`, overlay ids and their positions are saved in your app's private storage.
+
+---
+
+## 🧰 Troubleshooting
+
+Collect [`OverlaySdk.events`](#5-events) and watch Logcat for the tag `JetOverlay`; each failure says why nothing was shown.
+
+**The overlay does not appear.**
+* `Failed` with `PERMISSION_MISSING`: the user has not allowed "Display over other apps". `OverlaySdk.canShow()` is `false`; send them to `OverlaySdk.permissionIntent()`.
+* `Failed` with `SERVICE_START_NOT_ALLOWED`: `show()` was called while your app was in the background (Android 12+). Call it from an activity that is in the foreground, or while another of your overlays is on screen.
+* `Failed` with `SERVICE_START_FAILED` and a log line such as `the app's manifest does not declare android.permission.FOREGROUND_SERVICE_SPECIAL_USE` or `OverlayService must keep android:foregroundServiceType="specialUse"`: your app's manifest removed or changed what the library declares. The library checks this before starting the service, because Android ends an app whose foreground service fails to start.
+* `Failed` with `LIMIT_REACHED`: an `OverlayLimitConfig` with `REJECT` is full.
+* Nothing at all happens: an `IllegalStateException` was thrown where you called `show()`, for example `show()` without content before `initialize()` was given a factory.
+
+**The overlays disappear on their own.**
+* Overlays live in your app's process. When Android ends the process, for example to free memory, they are gone and are not restored. Show them again when your app next runs.
+* Some phones (several Xiaomi, Huawei, Oppo, Vivo and Samsung models) stop background apps aggressively, even with a foreground service. Users can exempt your app in its battery settings ("No restrictions", "Don't optimise", "Autostart"); [dontkillmyapp.com](https://dontkillmyapp.com) lists the steps per brand.
+* When something outside the library stops the service, each overlay sends `Dismissed` with `byUser = false`.
+
+**The notification is not visible.** On Android 13+ the user has not granted `POST_NOTIFICATIONS`. The overlays still work, but the user cannot see the notification or use its Stop action.
+
+**The overlay is hidden on some screens.** Android hides overlays from other apps over some system screens, such as permission dialogs, and apps can ask Android to hide them over their own screens (for example banking apps). They come back when the user leaves those screens.
+
+**Dragging from the very bottom of the screen goes home.** With gesture navigation, Android keeps a strip along the bottom edge for its own gestures, and apps cannot take it over. Grab the overlay a little higher. The left and right edges are not affected: draggable overlays are excluded from the back gesture there.
+
 ---
 
 ## 🧑🏻‍💻 Contributing
 
-Contributions are welcome!
-
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-### Running the tests
-
-The project builds with JDK 21. Please make sure the tests pass before opening a pull request:
-
-```bash
-./gradlew check            # JVM unit tests and lint for the library and the demo app (no device needed)
-./gradlew connectedCheck   # instrumented tests on a connected device or emulator (API 26+)
-./gradlew checkAll         # both of the above
-```
-
-The instrumented tests grant the "display over other apps" and notification permissions to their own package through the shell, so the device needs no manual setup. They show and hide real overlays and inject touches, so keep the device unlocked and leave it alone while they run. One test turns the screen to landscape and back; it restores the device's own rotation settings when it ends.
-
-The library's public API is recorded in [`jetoverlay/api/jetoverlay.api`](jetoverlay/api/jetoverlay.api), and `check` fails if it changes. If you changed the API on purpose, run `./gradlew :jetoverlay:apiDump` and commit the new file with your change.
-
-For quick runs of the library alone, use `./gradlew :jetoverlay:testDebugUnitTest` (JVM tests, a few seconds) and `./gradlew :jetoverlay:connectedDebugAndroidTest` (device tests).
+Contributions are welcome. [`CONTRIBUTING.md`](CONTRIBUTING.md) explains how to build the project, run the tests and style checks, and what a pull request needs. [`RELEASING.md`](RELEASING.md) describes how releases are made.
 
 ## 🤝 Support & Community
 

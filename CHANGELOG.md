@@ -2,7 +2,19 @@
 
 All notable changes to JetOverlay are listed here. Versions follow the Git tags (no `v` prefix).
 
-## Unreleased
+## 2.0.0 (not released yet)
+
+### Upgrading from 1.x
+
+Code compiled against 1.2.x keeps working: every public class, method and constructor of 1.2.2 is still there. Some behaviour changed on purpose; check these when you upgrade:
+
+- **Window sizes are real dp.** `OverlayConfig.width` and `height` used to be applied as pixels. Fixed-size windows come out larger on most phones (see Changed).
+- **Overlays stay on screen.** An overlay shown or dropped off screen is moved inside the safe area. Set `OverlayPositionConfig(keepOnScreen = false)` for the old freedom (at least 48 dp then stays visible).
+- **The drag-to-dismiss zone is in dp** and measured where the target is drawn: a drop dismisses when the overlay's centre is within 88 dp of the target's centre (`catchRadius`).
+- **The service is not restarted** by Android after your app's process dies, and stops as soon as no overlay is left.
+- **The notification** has a Stop action that hides every overlay, and tapping it opens your app.
+- **Dependencies:** the library no longer brings AppCompat, Material Components, Compose Material 3 or the Material icons. Add them to your app if it uses them.
+- **From 1.1.x:** `OverlayDismissConfig.enabled` was renamed `deleteEnabled` in 1.2, and `dragEnabled` was added.
 
 ### Added
 - `OverlaySdk.update(id, payload)` gives an overlay that is on screen a new payload. It returns `false` if no overlay with that id is active.
