@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.yazan.jetoverlay.api.OverlayConfig
 import com.yazan.jetoverlay.api.OverlayEvent
 import com.yazan.jetoverlay.api.OverlaySdk
+import com.yazan.jetoverlay.api.overlayAccessibility
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -134,6 +135,8 @@ private fun InlineClock() {
     Box(
         modifier = Modifier
             .background(Color(0xFF1565C0), RoundedCornerShape(16.dp))
+            // The element users tap carries the overlay's accessibility actions, so TalkBack has one stop.
+            .overlayAccessibility()
             .clickable { taps++ }
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {

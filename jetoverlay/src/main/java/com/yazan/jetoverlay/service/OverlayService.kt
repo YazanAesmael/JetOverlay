@@ -12,17 +12,26 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import com.yazan.jetoverlay.api.LocalOverlayAccessibility
+import com.yazan.jetoverlay.api.OverlayAccessibilityScope
 import com.yazan.jetoverlay.api.OverlayFailureReason
 import com.yazan.jetoverlay.api.OverlayPosition
 import com.yazan.jetoverlay.api.OverlayRotationBehavior
 import com.yazan.jetoverlay.api.OverlaySdk
+import com.yazan.jetoverlay.api.overlayAccessibility
+import com.yazan.jetoverlay.internal.InAppLanguage
 import com.yazan.jetoverlay.internal.InlineContent
 import com.yazan.jetoverlay.internal.OverlayDefaults
 import com.yazan.jetoverlay.internal.OverlayDisplay
+import com.yazan.jetoverlay.internal.OverlayLanguage
 import com.yazan.jetoverlay.internal.OverlayPlacement
 import com.yazan.jetoverlay.internal.OverlayRegistry
 import com.yazan.jetoverlay.internal.OverlayViewWrapper
@@ -30,6 +39,7 @@ import com.yazan.jetoverlay.internal.OverlayWindowController
 import com.yazan.jetoverlay.internal.PixelPosition
 import com.yazan.jetoverlay.internal.WindowSizing
 import com.yazan.jetoverlay.internal.checkMainThread
+import com.yazan.jetoverlay.internal.reportAccessibilityContentChanged
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -90,6 +100,7 @@ public class OverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         OverlaySdk.serviceRunning = true
+        OverlayLanguage.update(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -125,6 +136,11 @@ public class OverlayService : Service() {
         super.onConfigurationChanged(newConfig)
         // Density and size changes arrive here; rotations also arrive through the display listener.
         if (observing && !stopped) scheduleDisplayChange()
+        // A new app language: the overlays recompose through InAppLanguage; the notification is built again.
+        if (OverlayLanguage.update(this) && inForeground && !stopped) {
+            notification = OverlayNotification.build(this, OverlaySdk.notificationConfig)
+            enterForeground()
+        }
     }
 
     /** [OverlaySdk.moveTo] and [OverlaySdk.getPosition], for windows of this service. */
@@ -263,26 +279,46 @@ public class OverlayService : Service() {
         val dragEnabled = OverlaySdk.dismissConfig.dragEnabled
 
         viewWrapper.setContent {
-            // One accessibility node for the overlay, with actions that do what the gestures do: users of TalkBack
-            // and other services can dismiss or move it without dragging. Interactive children stay focusable.
-            val actions = gestures.accessibilityActions(window, dragEnabled)
-            Box(
-                modifier = (if (dragEnabled) gestures.dragModifier(window) else Modifier)
-                    .semantics(mergeDescendants = true) { if (actions.isNotEmpty()) customActions = actions }
-                    .graphicsLayer {
-                        scaleX = window.scale
-                        scaleY = window.scale
-                        alpha = window.alpha
+            InAppLanguage {
+                // Actions that do what the gestures do, so users of TalkBack and other services can dismiss or move
+                // the overlay without dragging. They are on one node around the content, unless an element of the
+                // content carries them with overlayAccessibility() (the factory's modifier does), which keeps an
+                // overlay users can tap to one stop.
+                val actions = gestures.accessibilityActions(window, dragEnabled)
+                val accessibility = remember { OverlayAccessibilityScope() }
+                val view = LocalView.current
+                SideEffect {
+                    val relabelled = accessibility.overlayActions.map { it.label } != actions.map { it.label }
+                    accessibility.overlayActions = actions
+                    // Compose does not report new action labels (a new language); accessibility services such as
+                    // TalkBack keep the old ones cached until the window says its content changed.
+                    if (relabelled) view.post { view.reportAccessibilityContentChanged() }
+                }
+                val ownNode = if (accessibility.claimed) {
+                    Modifier
+                } else {
+                    Modifier.semantics(mergeDescendants = true) { if (actions.isNotEmpty()) customActions = actions }
+                }
+                Box(
+                    modifier = (if (dragEnabled) gestures.dragModifier(window) else Modifier)
+                        .then(ownNode)
+                        .graphicsLayer {
+                            scaleX = window.scale
+                            scaleY = window.scale
+                            alpha = window.alpha
+                        }
+                ) {
+                    CompositionLocalProvider(LocalOverlayAccessibility provides accessibility) {
+                        // Read from state, so showing the id again or update() recomposes with the new payload.
+                        when (val payload = window.entry.payload) {
+                            is InlineContent -> payload.content()
+                            else -> checkNotNull(contentFactory) { "No content factory for overlay '$id'" }.Content(
+                                modifier = Modifier.overlayAccessibility(), // Drag is handled by the parent Box
+                                id = id,
+                                payload = payload
+                            )
+                        }
                     }
-            ) {
-                // Read from state, so showing the id again or update() recomposes with the new payload.
-                when (val payload = window.entry.payload) {
-                    is InlineContent -> payload.content()
-                    else -> checkNotNull(contentFactory) { "No content factory for overlay '$id'" }.Content(
-                        modifier = Modifier, // Drag is handled by the parent Box
-                        id = id,
-                        payload = payload
-                    )
                 }
             }
         }
@@ -421,13 +457,16 @@ public class OverlayService : Service() {
      */
     private fun enterForeground(): Boolean {
         try {
-            OverlaySdk.platform.startForeground(this, OverlayDefaults.NOTIFICATION_ID, notification)
+            OverlaySdk.platform.startForeground(this, OverlayDefaults.NOTIFICATION_ID, checkNotNull(notification))
             inForeground = true
             return true
         } catch (e: Exception) {
             if (inForeground) {
                 // A repeated call failed, but the service is already in the foreground: keep going.
-                OverlaySdk.logger.warn("Repeated startForeground failed; the overlay service stays in the foreground", e)
+                OverlaySdk.logger.warn(
+                    "Repeated startForeground failed; the overlay service stays in the foreground",
+                    e,
+                )
                 return true
             }
             val reason = OverlayFailureReason.forServiceStart(e)
@@ -437,7 +476,8 @@ public class OverlayService : Service() {
         }
     }
 
-    private val notification: Notification by lazy { OverlayNotification.build(this, OverlaySdk.notificationConfig) }
+    private var notification: Notification? = null
+        get() = field ?: OverlayNotification.build(this, OverlaySdk.notificationConfig).also { field = it }
 
     internal companion object {
         /** Hides every overlay and stops the service; sent by the notification's Stop action. */

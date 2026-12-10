@@ -35,44 +35,52 @@ internal class DismissTargetView(context: Context) : OverlayViewWrapper(context)
 
     init {
         setContent {
-            val current by proximity.collectAsStateWithLifecycle()
-            // Read on every change, so a new initialize() applies to the colours without a new window.
-            val config = OverlaySdk.dismissConfig
-            val isHovering = current == DismissProximity.OVER
+            // The app's current languages, also after a change while the target exists.
+            InAppLanguage {
+                val current by proximity.collectAsStateWithLifecycle()
+                // Read on every change, so a new initialize() applies to the colours without a new window.
+                val config = OverlaySdk.dismissConfig
+                val isHovering = current == DismissProximity.OVER
 
-            // 1. Animation State
-            val scale by animateFloatAsState(
-                targetValue = if (isHovering) 1.5f else 1f,
-                animationSpec = tween(300),
-                label = "scale"
-            )
-
-            val backgroundColor by animateColorAsState(
-                targetValue = dismissTargetColor(current, config.backgroundColor, config.nearBackgroundColor, config.activeBackgroundColor),
-                animationSpec = tween(300),
-                label = "color"
-            )
-
-            // 2. The UI
-            Box(
-                modifier = Modifier
-                    .size(config.size)
-                    .background(color = backgroundColor, shape = CircleShape)
-                    .clip(CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    imageVector = config.icon ?: CloseGlyph,
-                    contentDescription = stringResource(R.string.jetoverlay_dismiss_target),
-                    colorFilter = ColorFilter.tint(config.iconColor),
-                    modifier = Modifier
-                        .padding(12.dp)
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                        }
+                // 1. Animation State
+                val scale by animateFloatAsState(
+                    targetValue = if (isHovering) 1.5f else 1f,
+                    animationSpec = tween(300),
+                    label = "scale"
                 )
+
+                val backgroundColor by animateColorAsState(
+                    targetValue = dismissTargetColor(
+                        current,
+                        config.backgroundColor,
+                        config.nearBackgroundColor,
+                        config.activeBackgroundColor,
+                    ),
+                    animationSpec = tween(300),
+                    label = "color"
+                )
+
+                // 2. The UI
+                Box(
+                    modifier = Modifier
+                        .size(config.size)
+                        .background(color = backgroundColor, shape = CircleShape)
+                        .clip(CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        imageVector = config.icon ?: CloseGlyph,
+                        contentDescription = stringResource(R.string.jetoverlay_dismiss_target),
+                        colorFilter = ColorFilter.tint(config.iconColor),
+                        modifier = Modifier
+                            .padding(12.dp)
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                    )
+                }
             }
         }
     }

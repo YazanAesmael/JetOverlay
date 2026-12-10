@@ -38,6 +38,7 @@ Code compiled against 1.2.x keeps working: every public class, method and constr
 - The public API is recorded in `jetoverlay/api/jetoverlay.api` and checked by `./gradlew check`; the library is built in Kotlin's explicit API mode.
 - `./gradlew kotlinStyle` runs ktlint and detekt, and `./gradlew check` includes it; `./gradlew ktlintFormat` fixes what ktlint can.
 - **Accessibility:** each draggable overlay has the accessibility actions "Dismiss" (when the dismiss target is enabled) and "Move left", "Move right", "Move up" and "Move down", so TalkBack users can dismiss and move overlays without dragging. With docking, moving left or right goes to that edge. An overlay's content is one accessibility node; buttons inside it stay separately focusable.
+- `Modifier.overlayAccessibility(actions)` makes an element the overlay's one stop for TalkBack: it carries the overlay's actions together with your own. The `modifier` given to a content factory includes it, so a factory overlay users can tap is one stop with its click and the overlay's actions; for inline content, apply it to the element users tap.
 - Every text the library shows is a string resource (`jetoverlay_*`), with a German translation. Apps can translate or replace any of them in their own resources.
 
 ### Changed
@@ -70,5 +71,7 @@ Code compiled against 1.2.x keeps working: every public class, method and constr
 - Dropping an overlay on the dismiss target now dismisses it where the target is drawn. The drop used to be compared with a point about 240 px below the visible target on a typical phone (the overlay's window coordinates were compared with screen coordinates), so it often missed.
 - Overlay windows now set `FLAG_NOT_TOUCH_MODAL`, so touches outside an overlay always reach the app below.
 - Tapping the service notification did nothing. It now opens the app (or `contentIntent`).
-- On Android 13+, overlays now follow a language the user chose for the app alone (per-app language). Overlay windows are added with a window context, which took its language from the device, so the library's texts and `stringResource` in overlay content were in the device's language.
+- On Android 13+, overlays now follow a language the user chose for the app alone (per-app language), also when it changes while overlays are on screen; the notification is updated too. TalkBack is told the overlay's actions were renamed, so it offers them in the new language.
+- With TalkBack, an overlay users can tap was two stops: the tap on the content, and the overlay's actions on an unlabelled stop around it. Actions an app set on its overlay content were not offered at all. Both are offered on one stop now (see `overlayAccessibility` above).
+- Right after a rotation, an overlay could be placed from a measurement the system had not caught up with yet, and end up above the screen. Such measurements are now ignored. Overlay windows are added with a window context, which took its language from the device, so the library's texts and `stringResource` in overlay content were in the device's language.
 - KDoc now matches the behaviour (the service stops after the last overlay is hidden; `initialize()` may be called again; the default dismiss icon is an X; the default notification icon).

@@ -63,7 +63,13 @@ internal class OverlayPositions(private val context: Context) {
         if (SystemClock.uptimeMillis() < settlesAt) return
         val location = IntArray(2)
         window.view.getLocationOnScreen(location)
-        measuredOrigin = PixelPosition(location[0] - window.params.x, location[1] - window.params.y)
+        val measured = PixelPosition(location[0] - window.params.x, location[1] - window.params.y)
+        // A window measured before the system applied its last move gives a wrong origin; keep the previous one.
+        if (!OverlayPlacement.isPlausibleOrigin(measured, geometry)) {
+            OverlaySdk.logger.debug("Ignored an origin measured before the window was in place: $measured")
+            return
+        }
+        measuredOrigin = measured
     }
 
     /** Where a window's top-left corner may go, in window coordinates. */

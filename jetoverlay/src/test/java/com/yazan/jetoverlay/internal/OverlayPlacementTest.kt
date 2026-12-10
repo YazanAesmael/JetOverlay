@@ -1,6 +1,7 @@
 package com.yazan.jetoverlay.internal
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -36,9 +37,33 @@ class OverlayPlacementTest {
         for (density in DENSITIES) {
             for (orientation in orientations) {
                 val geometry = orientation(density)
-                assertEquals(PixelPosition(geometry.safe.left, geometry.safe.top), OverlayPlacement.estimatedOrigin(geometry))
+                val expected = PixelPosition(geometry.safe.left, geometry.safe.top)
+                assertEquals(expected, OverlayPlacement.estimatedOrigin(geometry))
             }
         }
+    }
+
+    @Test
+    fun anOriginBetweenTheScreenAndTheSafeAreaCornersIsPlausible() {
+        for (density in DENSITIES) {
+            for (orientation in orientations) {
+                val geometry = orientation(density)
+                val safe = geometry.safe
+                assertTrue(OverlayPlacement.isPlausibleOrigin(PixelPosition(0, 0), geometry))
+                assertTrue(OverlayPlacement.isPlausibleOrigin(PixelPosition(safe.left, safe.top), geometry))
+                assertTrue(OverlayPlacement.isPlausibleOrigin(PixelPosition(0, safe.top), geometry))
+            }
+        }
+    }
+
+    @Test
+    fun anOriginMeasuredFromAWindowThatHasNotMovedYetIsNotPlausible() {
+        // The emulator case: a window that docked at y = 912 in landscape still reported its portrait place.
+        val landscape = ScreenGeometry(PixelArea(0, 0, 2400, 1080), PixelArea(128, 0, 2400, 1080), density = 2.625f)
+        assertFalse(OverlayPlacement.isPlausibleOrigin(PixelPosition(128, 1192), landscape))
+        assertFalse(OverlayPlacement.isPlausibleOrigin(PixelPosition(-40, 0), landscape))
+        assertFalse(OverlayPlacement.isPlausibleOrigin(PixelPosition(200, 0), landscape))
+        assertFalse(OverlayPlacement.isPlausibleOrigin(PixelPosition(0, -10), landscape))
     }
 
     @Test
@@ -48,7 +73,9 @@ class OverlayPlacementTest {
                 val geometry = orientation(density)
                 val area = OverlayPlacement.windowArea(geometry.safe, OverlayPlacement.estimatedOrigin(geometry))
                 val size = geometry.px(64f)
-                val position = OverlayPlacement.constrain(0, 0, size, size, area, keepOnScreen = true, minVisible = geometry.px(48f))
+                val minVisible = geometry.px(48f)
+                val position =
+                    OverlayPlacement.constrain(0, 0, size, size, area, keepOnScreen = true, minVisible = minVisible)
                 assertEquals("density=$density", PixelPosition(0, 0), position)
             }
         }
@@ -62,7 +89,9 @@ class OverlayPlacementTest {
                 val area = OverlayPlacement.windowArea(geometry.safe, OverlayPlacement.estimatedOrigin(geometry))
                 val size = geometry.px(64f)
                 for ((x, y) in listOf(-500 to -500, 100_000 to 100_000, -1 to 100_000, 100_000 to -1)) {
-                    val p = OverlayPlacement.constrain(x, y, size, size, area, keepOnScreen = true, minVisible = geometry.px(48f))
+                    val minVisible = geometry.px(48f)
+                    val p =
+                        OverlayPlacement.constrain(x, y, size, size, area, keepOnScreen = true, minVisible = minVisible)
                     val where = "density=$density at ($x, $y) -> $p in $area"
                     assertTrue(where, p.x >= area.left && p.x + size <= area.right)
                     assertTrue(where, p.y >= area.top && p.y + size <= area.bottom)
@@ -125,12 +154,14 @@ class OverlayPlacementTest {
             val size = from.px(64f)
 
             // Bottom-right corner stays bottom-right.
-            val corner = OverlayPlacement.proportional(fromArea.right - size, fromArea.bottom - size, size, size, fromArea, toArea)
+            val (right, bottom) = fromArea.right - size to fromArea.bottom - size
+            val corner = OverlayPlacement.proportional(right, bottom, size, size, fromArea, toArea)
             val clamped = OverlayPlacement.constrain(corner.x, corner.y, size, size, toArea, true, to.px(48f))
             assertEquals("density=$density", PixelPosition(toArea.right - size, toArea.bottom - size), clamped)
 
             // Docked to the left edge, halfway down: still docked, still halfway.
-            val docked = OverlayPlacement.proportional(fromArea.left, fromArea.top + (fromArea.height - size) / 2, size, size, fromArea, toArea)
+            val halfway = fromArea.top + (fromArea.height - size) / 2
+            val docked = OverlayPlacement.proportional(fromArea.left, halfway, size, size, fromArea, toArea)
             assertEquals("density=$density", toArea.left, docked.x)
             assertTrue("density=$density $docked", abs(docked.y - (toArea.top + (toArea.height - size) / 2)) <= 1)
 
@@ -201,12 +232,16 @@ class OverlayPlacementTest {
                 val size = geometry.px(64f)
 
                 // Window position that puts the overlay's centre on the target's centre.
-                val onTarget = PixelPosition((target.x - origin.x - size / 2f).roundToInt(), (target.y - origin.y - size / 2f).roundToInt())
+                val onTarget = PixelPosition(
+                    (target.x - origin.x - size / 2f).roundToInt(),
+                    (target.y - origin.y - size / 2f).roundToInt(),
+                )
                 val centre = OverlayPlacement.centreOnScreen(onTarget.x, onTarget.y, size, size, origin)
                 assertTrue("density=$density", dismiss.evaluate(centre.x, centre.y, target.x, target.y).isOver)
 
                 // 100 dp above the target is not a drop.
-                val above = OverlayPlacement.centreOnScreen(onTarget.x, onTarget.y - geometry.px(100f), size, size, origin)
+                val above =
+                    OverlayPlacement.centreOnScreen(onTarget.x, onTarget.y - geometry.px(100f), size, size, origin)
                 assertTrue("density=$density", !dismiss.evaluate(above.x, above.y, target.x, target.y).isOver)
             }
         }
